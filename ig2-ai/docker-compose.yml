@@ -1,0 +1,20 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: ig2-db
+    environment:
+      POSTGRES_DB: ig2
+      POSTGRES_USER: ig2
+      POSTGRES_PASSWORD: ig2
+    ports:
+      - "5432:5432"
+    volumes:
+      - ig2-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ig2 -d ig2"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  ig2-db:

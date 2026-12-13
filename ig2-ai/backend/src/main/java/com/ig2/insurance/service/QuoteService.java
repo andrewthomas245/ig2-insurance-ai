@@ -1,0 +1,197 @@
+package com.ig2.insurance.service;
+
+import com.ig2.insurance.api.dto.ProductDtos;
+import com.ig2.insurance.api.dto.QuoteDtos;
+import com.ig2.insurance.domain.policy.Policy;
+import com.ig2.insurance.domain.quote.Address;
+import com.ig2.insurance.domain.quote.Beneficiary;
+import com.ig2.insurance.domain.quote.PaymentFrequency;
+import com.ig2.insurance.domain.quote.Quote;
+import com.ig2.insurance.domain.quote.QuoteStatus;
+import com.ig2.insurance.domain.rating.PremiumBreakdown;
+import com.ig2.insurance.domain.user.AppUser;
+import com.ig2.insurance.exception.DomainException;
+import com.ig2.insurance.exception.NotFoundException;
+import com.ig2.insurance.repository.PolicyRepository;
+import com.ig2.insurance.repository.QuoteRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.Period;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+@Transactional(readOnly = true)
+public class QuoteService {
+
+    private final QuoteRepository quotes;
+    private final PolicyRepository policies;
+    private final PremiumCalculator calculator;
+    private final ProductCatalog catalog;
+    private final CurrentUserService currentUser;
+
+    public QuoteService(QuoteRepository quotes,
+                        PolicyRepository policies,
+                        PremiumCalculator calculator,
+                        ProductCatalog catalog,
+                        CurrentUserService currentUser) {
+        this.quotes = quotes;
+        this.policies = policies;
+        this.calculator = calculator;
+        this.catalog = catalog;
+        this.currentUser = currentUser;
+    }
+
+    public PremiumBreakdown calculate(ProductDtos.PremiumRequest request) {
+        String productCode = catalog.get(request.productCode()).code();
+        return calculator.calculate(productCode, request.age(), request.termYears(), request.sumInsured());
+    }
+
+    @Transactional
+    public QuoteDtos.Detail create(QuoteDtos.CreateRequest request) {
+        String productCode = catalog.get(request.productCode()).code();
+        AppUser user = currentUser.require();
+
+        int age = Period.between(request.dateOfBirth(), LocalDate.now(ZoneOffset.UTC)).getYears();
+        PremiumBreakdown premium = calculator.calculate(productCode, age, request.termYears(), request.sumInsured());
+
+        Quote quote = new Quote();
+        quote.setUser(user);
+        quote.setProductCode(productCode);
+        quote.setInsuredName(request.insuredName());
+        quote.setGender(request.gender());
+        quote.setFatherName(request.fatherName());
+        quote.setDateOfBirth(request.dateOfBirth());
+        quote.setAgeAtEntry(age);
+        quote.setNrc(request.nrc());
+        quote.setOccupation(request.occupation());
+        quote.setContactPhone(request.contactPhone());
+        quote.setAddress(new Address(
+                request.address().residenceNo(),
+                request.address().roadStreet(),
+                request.address().township(),
+                request.address().city()
+        ));
+        quote.setBeneficiary(new Beneficiary(
+                request.beneficiary().name(),
+                request.beneficiary().gender(),
+                request.beneficiary().nrc(),
+                request.beneficiary().relationship(),
+                request.beneficiary().phone(),
+                request.beneficiary().address()
+        ));
+        quote.setSumInsured(request.sumInsured());
+        quote.setTermYears(request.termYears());
+        quote.setPaymentFrequency(request.paymentFrequency());
+        quote.setAnnualRate(premium.annualRate());
+        quote.setAnnualPremium(premium.annualPremium());
+        quote.setInstallmentPremium(installment(premium, request.paymentFrequency()));
+        quote.setTotalPremium(premium.totalPremium());
+        quote.setStatus(QuoteStatus.DRAFT);
+
+        quotes.save(quote);
+        return toDetail(quote, Optional.empty());
+    }
+
+    public List<QuoteDtos.Summary> list() {
+        AppUser user = currentUser.require();
+        return quotes.findAllByUserIdOrderByCreatedAtDesc(user.getId()).stream()
+                .map(QuoteService::toSummary)
+                .toList();
+    }
+
+    public QuoteDtos.Detail get(UUID id) {
+        Quote quote = requireOwned(id);
+        return toDetail(quote, policies.findByQuoteId(id));
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        Quote quote = requireOwned(id);
+        if (quote.getStatus() != QuoteStatus.DRAFT) {
+            throw new DomainException("QUOTE_NOT_DRAFT", "Only draft quotes can be deleted");
+        }
+        if (policies.existsByQuoteId(id)) {
+            throw new DomainException("QUOTE_HAS_POLICY", "A quote with an issued policy cannot be deleted");
+        }
+        quote.setDeletedAt(Instant.now());
+        quotes.save(quote);
+    }
+
+    public Quote requireOwned(UUID id) {
+        AppUser user = currentUser.require();
+        return quotes.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new NotFoundException("Quote not found: " + id));
+    }
+
+    private static BigDecimal installment(PremiumBreakdown premium, PaymentFrequency frequency) {
+        return switch (frequency) {
+            case MONTHLY -> premium.monthlyPremium();
+            case QUARTERLY -> premium.quarterlyPremium();
+            case SEMI_ANNUAL -> premium.semiAnnualPremium();
+            case ANNUAL -> premium.annualPremium();
+        };
+    }
+
+    private static QuoteDtos.Summary toSummary(Quote quote) {
+        return new QuoteDtos.Summary(
+                quote.getId(),
+                quote.getInsuredName(),
+                quote.getProductCode(),
+                quote.getSumInsured(),
+                quote.getTermYears(),
+                quote.getPaymentFrequency(),
+                quote.getAnnualPremium(),
+                quote.getStatus(),
+                quote.getCreatedAt()
+        );
+    }
+
+    private static QuoteDtos.Detail toDetail(Quote quote, Optional<Policy> policy) {
+        Address address = quote.getAddress();
+        Beneficiary beneficiary = quote.getBeneficiary();
+
+        return new QuoteDtos.Detail(
+                quote.getId(),
+                quote.getProductCode(),
+                quote.getInsuredName(),
+                quote.getGender(),
+                quote.getFatherName(),
+                quote.getDateOfBirth(),
+                quote.getAgeAtEntry(),
+                quote.getNrc(),
+                quote.getOccupation(),
+                quote.getContactPhone(),
+                new QuoteDtos.AddressDto(
+                        address.getResidenceNo(),
+                        address.getRoadStreet(),
+                        address.getTownship(),
+                        address.getCity()
+                ),
+                new QuoteDtos.BeneficiaryDto(
+                        beneficiary.getName(),
+                        beneficiary.getGender(),
+                        beneficiary.getNrc(),
+                        beneficiary.getRelationship(),
+                        beneficiary.getPhone(),
+                        beneficiary.getAddress()
+                ),
+                quote.getSumInsured(),
+                quote.getTermYears(),
+                quote.getPaymentFrequency(),
+                quote.getAnnualRate(),
+                quote.getAnnualPremium(),
+                quote.getInstallmentPremium(),
+                quote.getTotalPremium(),
+                quote.getStatus(),
+                quote.getCreatedAt(),
+                policy.map(p -> new QuoteDtos.PolicyRef(p.getId(), p.getPolicyNumber(), p.getStatus())).orElse(null)
+        );
+    }
+}

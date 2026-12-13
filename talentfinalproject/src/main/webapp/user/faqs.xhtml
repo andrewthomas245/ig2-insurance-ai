@@ -1,0 +1,250 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:p="http://primefaces.org/ui">
+<h:head>
+	<title>IG2 Insurance</title>
+	<f:metadata charset="UTF-8" />
+	<f:metadata name="viewport"
+		content="width=device-width, initial-scale=1" />
+	<script src="/js/jquery.slim.min.js">
+		
+	</script>
+	<script src="/js/bootstrap.bundle.min.js">
+		
+	</script>
+	<script src="/js/bootstrap.jquery.min.js">
+		
+	</script>
+
+	<link rel="stylesheet" type="text/css" href="/css/bootstrap.min.css" />
+	<link rel="stylesheet"
+		href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" />
+	<link rel="stylesheet" type="text/css" href="/css/allcss.css" />
+	<link rel="stylesheet" type="text/css" href="/css/faqs.css" />
+	<style>
+.bg {
+	background-image: url(/img/stijum12.jpg);
+	background-repeat: no-repeat;
+	background-size: cover;
+	background-position: 100% 70%;
+	height: 380px;
+	text-align: center;
+	font-style: oblique;
+	left: 0;
+}
+</style>
+</h:head>
+
+<h:body>
+	<!-- Navigation -->
+	<nav class="navbar navbar-expand-lg navbar-dark static-top" id="navbar">
+	<div class="container">
+		<a class="navbar-brand" href="#"> <img src="/img/logo_white.svg"
+			style="height: 70px" />
+		</a>
+		<button class="navbar-toggler" type="button" data-toggle="collapse"
+			data-target="#navbarResponsive" aria-controls="navbarResponsive"
+			aria-expanded="false" aria-label="Toggle navigation">
+			<span class="navbar-toggler-icon"></span>
+		</button>
+		<div class="collapse navbar-collapse" id="navbarResponsive">
+			<ul class="navbar-nav ml-auto">
+				<li class="nav-item"><a class="nav-link"
+					href="/user/home.xhtml"><i class="fa fa-home"
+						aria-hidden="true"></i> Home <span class="sr-only">(current)</span>
+				</a></li>
+				<li class="nav-item dropdown"><a
+					class="nav-link dropdown-toggle" href="#"
+					id="navbarDropdownMenuLink" data-toggle="dropdown"
+					aria-haspopup="true" aria-expanded="false"> <i
+						class="fa fa-certificate" aria-hidden="true" /> Quotes
+				</a>
+					<div class="dropdown-menu" aria-labelledby="navbarDropdownMenuLink">
+						<a class="dropdown-item" href="/user/createquote.xhtml"><i
+							class="fa fa-plus" aria-hidden="true"></i> Create A New Quote</a> <a
+							class="dropdown-item" href="/user/myquotes.xhtml"><i
+							class="fa fa-list-alt" aria-hidden="true"></i> My Quotes</a>
+					</div></li>
+				<li class="nav-item"><a class="nav-link"
+					href="/user/mypolicies.xhtml"><i class="fa fa-product-hunt"
+						aria-hidden="true"></i> My Policies</a></li>
+				<li class="nav-item dropdown"><a
+					class="nav-link dropdown-toggle" href="#"
+					id="navbarDropdownMenuLink" data-toggle="dropdown"
+					aria-haspopup="true" aria-expanded="false"> <i
+						class="fa fa-user-circle-o" aria-hidden="true" />
+						#{request.userPrincipal.name}
+				</a>
+					<div class="dropdown-menu" aria-labelledby="navbarDropdownMenuLink">
+						<a class="dropdown-item" href="/user/myaccount.xhtml"><i
+							class="fa fa-user" aria-hidden="true"></i> My Account</a>
+					</div></li>
+				<li class="nav-item" style="margin-right: 5px; margin-bottom: 5px;">
+					<a href="/user/premiumcalculator.xhtml">
+						<button type="submit" class="btn btn-warning" ajax="false">
+							<i class="fa fa-money"></i> Premium Calculator
+						</button>
+				</a>
+				</li>
+				<li class="nav-item"><h:form
+						onsubmit="this.action='#{request.contextPath}/logout';">
+						<button type="submit" class="btn btn-primary" ajax="false">
+							<i class="fa fa-sign-out"></i> Logout
+						</button>
+					</h:form></li>
+			</ul>
+		</div>
+	</div>
+	</nav>
+
+	<div class="jumbotron jumbotron-fluid bg">
+		<div class="container">
+			<p>
+				<br /> <br />
+			</p>
+			<h1>
+				<b>Short Term Endowment Life Insurance</b>
+			</h1>
+			<br />
+			<h4 id="ws">&emsp;Start Planning Today for Save Your Life with
+				Benefit</h4>
+		</div>
+	</div>
+
+	<!-- Page Content -->
+	<div class="container">
+		<h1>
+			<b>FAQs</b>
+		</h1>
+		<br />
+		<p>Here are some frequently asked questions about Short Term
+			Endownment Life Insurance.</p>
+		<button class="accordion">
+			<b>How does the insured pay for the premium?</b>
+		</button>
+		<div class="panel">
+			<p>Premium can be paid in monthly, quarterly, bi-yearly and
+				yearly basis.</p>
+		</div>
+
+		<button class="accordion">
+			<b>How do you calculate premium for Short term Endowment Life
+				Insurance?</b>
+		</button>
+		<div class="panel">
+			<p>Premium will be calculated based on Age of Insured, Policy
+				term and Sum Insured Amount.</p>
+		</div>
+
+		<button class="accordion">
+			<b>Can the insured get benefit for injury due to accident?</b>
+		</button>
+		<div class="panel">
+			<p>You should buy personal accident insurance if you want to get
+				benefit for injury due to accident.</p>
+		</div>
+
+		<button class="accordion">
+			<b>Do You Need An Endowment Life Insurance Policy?</b>
+		</button>
+		<div class="panel">
+			<p>
+				Whether you are young, you tend to splurge too much and save
+				nothing. You love to buy new clothes, gadgets, accessories and so
+				on. In short, you hardly have any count of your spending! However,
+				there are so many means to save your hard-earned money. One of the
+				best options available is endowment plans.<br /> It dually benefits
+				you by getting a life cover and saving at the same time. If these
+				are your financial objectives, then you must buy endowment
+				insurance.
+			</p>
+		</div>
+
+		<button class="accordion">
+			<b>What Is An Endowment Life Insurance Policy?</b>
+		</button>
+		<div class="panel">
+			<p>An endowment policy is a life insurance contract designed to
+				pay a lump sum after a specific term on its ‘maturity’ or
+				unfortunate demise of the policy holder. In literal terms, the best
+				suitable endowment policy will serve as both saving and protection.
+				Such policies will provide maturity and death benefit both; The
+				maturity benefit is payable if the policy holder survives until the
+				end of the policy term and pays the entire premium.</p>
+		</div>
+
+		<button class="accordion">
+			<b>Who Should Buy An Endowment Life Insurance Policy?</b>
+		</button>
+		<div class="panel">
+			<ol>
+				<li><p>It’s a fantastic saving option for people who have a
+						regular flow of income, such as salaried persons, professionals,
+						and businessmen, etc.</p></li>
+				<li><p>It’s also wise for people who are not great at
+						saving and who tend to spend extravagantly.</p></li>
+				<li><p>People with zero risk-appetite should opt for such
+						plans where the returns are guaranteed.</p></li>
+			</ol>
+		</div>
+
+		<button class="accordion">
+			<b>What should you consider before buying an endowment plan?</b>
+		</button>
+		<div class="panel">
+			<p>
+				<ol>
+					<li><p>Characteristics of an endowment plan</p></li>
+					<li><p>Conditions for purchasing the plan</p></li>
+					<li><p>The purpose of purchasing an endowment plan</p></li>
+				</ol>
+			</p>
+		</div>
+
+		<script src="/js/faqs.js">
+			
+		</script>
+	</div>
+	<!-- /.container -->
+	<div class="mt-5 pt-5 pb-5 footer">
+		<div class="container">
+			<div class="row">
+				<div class="col-lg-5 col-xs-12 about-company">
+					<h2>For More Information</h2>
+					<p class="pr-5 text-white-50">Please contact us via phone or
+						via social media. We are here for you anytime.</p>
+					<p>
+						<a href="#"><i class="fa fa-facebook-square mr-1"
+							style="font-size: 35px;"></i></a><a href="#"><i
+							class="fa fa-linkedin-square" style="font-size: 35px;"></i></a>
+					</p>
+				</div>
+				<div class="col-lg-3 col-xs-12 links"></div>
+				<div class="col-lg-4 col-xs-12 location">
+					<h4 class="mt-lg-0 mt-sm-4">Address</h4>
+					<p>No. 22, Mingalar Road, Pyay Township, Yangon.</p>
+					<p class="mb-0">
+						<i class="fa fa-phone mr-3" style="font-size: 25px;"></i>(+95)
+						9753010834
+					</p>
+					<p>
+						<i class="fa fa-envelope-o mr-3" style="font-size: 25px;"></i>info@insurancemyanmar.com
+					</p>
+				</div>
+			</div>
+			<div class="row mt-5">
+				<div class="col copyright">
+					<p style="text-align: center;">
+						<small class="text-white-50">Copyright 2020 © IG2. All
+							Rights Reserved.</small>
+					</p>
+				</div>
+			</div>
+		</div>
+	</div>
+</h:body>
+
+</html>

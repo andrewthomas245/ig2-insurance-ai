@@ -1,0 +1,294 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:p="http://primefaces.org/ui">
+<h:head>
+	<title>IG2 Insurance</title>
+	<f:metadata charset="UTF-8" />
+	<f:metadata name="viewport"
+		content="width=device-width, initial-scale=1" />
+	<script src="/js/jquery.slim.min.js">
+		
+	</script>
+	<script src="/js/bootstrap.bundle.min.js">
+		
+	</script>
+	<script src="/js/bootstrap.jquery.min.js">
+		
+	</script>
+
+	<link rel="stylesheet" type="text/css" href="/css/bootstrap.min.css" />
+	<link rel="stylesheet"
+		href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" />
+	<link rel="stylesheet" type="text/css" href="/css/allcss.css" />
+	<style>
+.bg {
+	background-image: url(/img/bg_health.jpg);
+}
+
+#Hover_con .hover_content_block {
+	text-align: center;
+	font-size: 16px;
+	min-height: 300px;
+	vertical-align: middle;
+	padding: 40px;
+	background: #fff;
+	-webkit-box-shadow: 7px 14px 42px 3px rgba(163, 174, 184, 0.4);
+	-moz-box-shadow: 7px 14px 42px 3px rgba(163, 174, 184, 0.4);
+	-ms-box-shadow: 7px 14px 42px 3px rgba(163, 174, 184, 0.4);
+	-o-box-shadow: 7px 14px 42px 3px rgba(163, 174, 184, 0.4);
+	box-shadow: 7px 14px 42px 3px rgba(163, 174, 184, 0.4);
+	z-index: 7;
+	flex-grow: 1;
+	background-size: cover;
+	position: relative;
+	background-repeat: no-repeat;
+}
+
+#Hover_con .hover_content_block>.overlay-darker {
+	z-index: 8;
+	opacity: .8;
+	background: #474747;
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+}
+
+#Hover_con .hover_content_block>.overlay {
+	background: #fff;
+	opacity: 1;
+	z-index: 9;
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	-webkit-transition: 0.5s;
+	-o-transition: 0.5s;
+	transition: 0.5s;
+}
+
+#Hover_con .hover_content_block>.Hover_con_text {
+	position: relative;
+	z-index: 10;
+}
+
+#Hover_con .hover_content_block>.Hover_con_text .Hover_con_icon {
+	font-size: 50px;
+	color: #2941ab;
+	margin-bottom: 30px;
+	display: block;
+}
+
+#Hover_con .hover_content_block h2 {
+	font-size: 24px;
+	font-weight: 400;
+}
+
+#Hover_con .hover_content_block:hover>.overlay, #Hover_con .hover_content_block:focus>.overlay
+	{
+	opacity: 0;
+	z-index: 9;
+}
+
+#Hover_con .hover_content_block:hover>.Hover_con_text .Hover_con_icon,
+	#Hover_con .hover_content_block:focus>.Hover_con_text .Hover_con_icon {
+	color: #fff;
+}
+
+#Hover_con .hover_content_block:hover h2, #Hover_con .hover_content_block:focus h2,
+	#Hover_con .hover_content_block:hover>.Hover_con_text, #Hover_con .hover_content_block:focus>.Hover_con_text
+	{
+	color: #fff;
+}
+
+#Hover_con .hover_content_block:hover .btn, #Hover_con .hover_content_block:focus .btn
+	{
+	border: 2px solid #fff !important;
+	background: transparent;
+}
+
+#Hover_con .hover_content_block:hover .btn:hover, #Hover_con .hover_content_block:focus .btn:hover
+	{
+	background: #2941ab !important;
+	border: 2px solid #2941ab !important;
+}
+center>p{
+	text-align: center;
+}
+p.ptext{
+	text-align: center;
+}
+</style>
+</h:head>
+
+<h:body>
+	<!-- Navigation -->
+	<nav class="navbar navbar-expand-lg navbar-dark static-top" id="navbar">
+	<div class="container">
+		<a class="navbar-brand" href="#"> <img src="/img/logo_white.svg"
+			style="height: 70px" />
+		</a>
+		<button class="navbar-toggler" type="button" data-toggle="collapse"
+			data-target="#navbarResponsive" aria-controls="navbarResponsive"
+			aria-expanded="false" aria-label="Toggle navigation">
+			<span class="navbar-toggler-icon"></span>
+		</button>
+		<div class="collapse navbar-collapse" id="navbarResponsive">
+			<ul class="navbar-nav ml-auto">
+				<li class="nav-item active"><a class="nav-link"
+					href="/user/home.xhtml"><i class="fa fa-home"
+						aria-hidden="true"></i> Home <span class="sr-only">(current)</span>
+				</a></li>
+				<li class="nav-item dropdown"><a
+					class="nav-link dropdown-toggle" href="#"
+					id="navbarDropdownMenuLink" data-toggle="dropdown"
+					aria-haspopup="true" aria-expanded="false"> <i
+						class="fa fa-certificate" aria-hidden="true" /> Quotes
+				</a>
+					<div class="dropdown-menu" aria-labelledby="navbarDropdownMenuLink">
+						<a class="dropdown-item" href="/user/createquote.xhtml"><i
+							class="fa fa-plus" aria-hidden="true"></i> Create A New Quote</a> <a
+							class="dropdown-item" href="/user/myquotes.xhtml"><i
+							class="fa fa-list-alt" aria-hidden="true"></i> My Quotes</a>
+					</div></li>
+				<li class="nav-item"><a class="nav-link"
+					href="/user/mypolicies.xhtml"><i class="fa fa-product-hunt"
+						aria-hidden="true"></i> My Policies</a></li>
+				<li class="nav-item dropdown"><a
+					class="nav-link dropdown-toggle" href="#"
+					id="navbarDropdownMenuLink" data-toggle="dropdown"
+					aria-haspopup="true" aria-expanded="false"> <i
+						class="fa fa-user-circle-o" aria-hidden="true" />
+						#{request.userPrincipal.name}
+				</a>
+					<div class="dropdown-menu" aria-labelledby="navbarDropdownMenuLink">
+						<a class="dropdown-item" href="/user/myaccount.xhtml"><i
+							class="fa fa-user" aria-hidden="true"></i> My Account</a>
+					</div></li>
+				<li class="nav-item" style="margin-right: 5px; margin-bottom: 5px;">
+					<a href="/user/premiumcalculator.xhtml">
+						<button type="submit" class="btn btn-warning" ajax="false">
+							<i class="fa fa-money"></i> Premium Calculator
+						</button>
+				</a>
+				</li>
+				<li class="nav-item"><h:form
+						onsubmit="this.action='#{request.contextPath}/logout';">
+						<button type="submit" class="btn btn-primary" ajax="false">
+							<i class="fa fa-sign-out"></i> Logout
+						</button>
+					</h:form></li>
+			</ul>
+		</div>
+	</div>
+	</nav>
+
+	<div class="jumbotron jumbotron-fluid bg">
+		<center>
+			<h3 class="display-4">WELCOME, #{request.userPrincipal.name}.</h3>
+			<p>We are committed to helping individuals and families in
+				Myanmar to live in healthier and happier lives.</p>
+			<a href="/user/createquote.xhtml"><button type="button"
+					class="btn btn-primary">Create A New Quote</button></a> <a
+				href="/user/myquotes.xhtml"><button type="button"
+					class="btn btn-success">See Your Quotes</button></a>
+		</center>
+	</div>
+	<br />
+	<section id="Hover_con">
+	<div class="container">
+		<div class="row">
+			<div class="hover_content_block col-sm-4"
+				style="background-image: url(https://cdn.pixabay.com/photo/2014/07/06/13/55/calculator-385506_1280.jpg);">
+				<div class="overlay-darker"></div>
+				<div class="overlay"></div>
+				<div class="Hover_con_text">
+					<i class="Hover_con_icon fa fa-lightbulb-o"></i>
+					<h2>About Us</h2>
+					<p class="ptext">We are providing life insurance products and programs to
+						with our commitment to being the most professional life insurer.</p>
+					<p class="ptext">
+						<a href="/user/aboutus.xhtml" class="btn btn-primary">Learn More</a>
+					</p>
+				</div>
+			</div>
+			<div class="hover_content_block col-sm-4"
+				style="background-image: url(https://cdn.pixabay.com/photo/2019/04/23/01/46/e-business-4148211_1280.jpg);">
+				<div class="overlay-darker"></div>
+				<div class="overlay"></div>
+				<div class="Hover_con_text">
+					<i class="Hover_con_icon fa fa-phone"></i>
+					<h2>Contact</h2>
+					<p class="ptext">Want to know more about our service or need a help? Just
+						call us anytime. We will make sure to reach out as quick as
+						possible.</p>
+					<p class="ptext">
+						<a href="/user/contact.xhtml" class="btn btn-primary">Contact IG2</a>
+					</p>
+				</div>
+			</div>
+			<div class="hover_content_block col-sm-4"
+				style="background-image: url(https://cdn.pixabay.com/photo/2016/01/19/17/53/writing-1149962_1280.jpg);">
+				<div class="overlay-darker"></div>
+				<div class="overlay"></div>
+				<div class="Hover_con_text">
+					<i class="Hover_con_icon fa fa-question"></i>
+					<h2>FAQs</h2>
+					<p class="ptext">
+						Have some questions? Cilck the below button to find out more about
+						<b>"Short Term Life Endowment Insurance"</b>.
+					</p>
+					<p class="ptext">
+						<a href="/user/faqs.xhtml" class="btn btn-primary">Click Here</a>
+					</p>
+				</div>
+			</div>
+		</div>
+	</div>
+	</section>
+
+	<!-- /.container -->
+	<div class="mt-5 pt-5 pb-5 footer">
+		<div class="container">
+			<div class="row">
+				<div class="col-lg-5 col-xs-12 about-company">
+					<h2>For More Information</h2>
+					<p class="pr-5 text-white-50">Please contact us via phone or
+						via social media. We are here for you anytime.</p>
+					<p>
+						<a href="#"><i class="fa fa-facebook-square mr-1"
+							style="font-size: 35px;"></i></a><a href="#"><i
+							class="fa fa-linkedin-square" style="font-size: 35px;"></i></a>
+					</p>
+				</div>
+				<div class="col-lg-3 col-xs-12 links"></div>
+				<div class="col-lg-4 col-xs-12 location">
+					<h4 class="mt-lg-0 mt-sm-4">Address</h4>
+					<p>No. 22, Mingalar Road, Pyay Township, Yangon.</p>
+					<p class="mb-0">
+						<i class="fa fa-phone mr-3" style="font-size: 25px;"></i>(+95)
+						9753010834
+					</p>
+					<p>
+						<i class="fa fa-envelope-o mr-3" style="font-size: 25px;"></i>info@insurancemyanmar.com
+					</p>
+				</div>
+			</div>
+			<div class="row mt-5">
+				<div class="col copyright">
+					<p style="text-align: center;">
+						<small class="text-white-50">Copyright 2020 © IG2. All
+							Rights Reserved.</small>
+					</p>
+				</div>
+			</div>
+		</div>
+	</div>
+</h:body>
+
+</html>

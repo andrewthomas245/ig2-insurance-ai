@@ -1,0 +1,45 @@
+# Java / Maven
+backend/target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+
+# Node
+web/node_modules/
+web/dist/
+web/.vite/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+service-account*.json
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+*.launch
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local data
+.data/
+*.log
+*.log.err
+*.pid
+logs/
+tmp/

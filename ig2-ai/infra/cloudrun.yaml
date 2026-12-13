@@ -1,0 +1,52 @@
+# Cloud Run (Knative) service manifest.
+# Render with:  envsubst < infra/cloudrun.yaml | gcloud run services replace - --region us-central1
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ig2-ai
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+    spec:
+      containerConcurrency: 40
+      timeoutSeconds: 60
+      containers:
+        - image: ${IMAGE}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              value: ${DATABASE_URL}
+            - name: DATABASE_USER
+              value: ${DATABASE_USER}
+            - name: DATABASE_PASSWORD
+              value: ${DATABASE_PASSWORD}
+            - name: APP_JWT_SECRET
+              value: ${APP_JWT_SECRET}
+            - name: APP_CORS_ORIGINS
+              value: ${APP_CORS_ORIGINS}
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 10

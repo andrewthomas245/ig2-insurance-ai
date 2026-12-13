@@ -1,0 +1,430 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:p="http://primefaces.org/ui">
+<h:head>
+	<title>IG2 Insurance</title>
+	<f:metadata charset="UTF-8" />
+	<f:metadata name="viewport"
+		content="width=device-width, initial-scale=1" />
+	<script src="/js/jquery.slim.min.js">
+		
+	</script>
+	<script src="/js/bootstrap.bundle.min.js">
+		
+	</script>
+	<script src="/js/bootstrap.jquery.min.js">
+		
+	</script>
+
+	<link rel="stylesheet" type="text/css" href="/css/bootstrap.min.css" />
+	<link rel="stylesheet"
+		href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" />
+	<link rel="stylesheet" type="text/css" href="/css/allcss.css" />
+	<style>
+.bg {
+	background-image: url(/img/stijum12.jpg);
+	background-repeat: no-repeat;
+	background-size: cover;
+	background-position: 100% 70%;
+	height: 380px;
+	text-align: center;
+	font-style: oblique;
+	left: 0;
+}
+</style>
+</h:head>
+
+<h:body>
+	<!-- Navigation -->
+	<nav class="navbar navbar-expand-lg navbar-dark static-top" id="navbar">
+	<div class="container">
+		<a class="navbar-brand" href="index.xhtml"> <img
+			src="/img/logo_white.svg" style="height: 70px" />
+		</a>
+		<button class="navbar-toggler" type="button" data-toggle="collapse"
+			data-target="#navbarResponsive" aria-controls="navbarResponsive"
+			aria-expanded="false" aria-label="Toggle navigation">
+			<span class="navbar-toggler-icon"></span>
+		</button>
+		<div class="collapse navbar-collapse" id="navbarResponsive">
+			<ul class="navbar-nav ml-auto">
+				<li class="nav-item active"><a class="nav-link"
+					href="/index.xhtml">Home </a></li>
+				<li class="nav-item"><a class="nav-link" href="/contact.xhtml">Contact
+				</a></li>
+				<li class="nav-item dropdown" style="margin-bottom: 5px;"><a
+					class="nav-link dropdown-toggle" href="#"
+					id="navbarDropdownMenuLink" data-toggle="dropdown"
+					aria-haspopup="true" aria-expanded="false"> About </a>
+					<div class="dropdown-menu" aria-labelledby="navbarDropdownMenuLink">
+						<a class="dropdown-item" href="/aboutus.xhtml">IG2</a> <a
+							class="dropdown-item" href="/faqs.xhtml">FAQs</a>
+					</div></li>
+				<li class="nav-item dropdown"
+					style="margin-right: 5px; margin-bottom: 5px;"><a
+					class="nav-link dropdown-toggle" href="#"
+					id="navbarDropdownMenuLink" data-toggle="dropdown"
+					aria-haspopup="true" aria-expanded="false"> Procedures </a>
+					<div class="dropdown-menu" aria-labelledby="navbarDropdownMenuLink">
+						<a class="dropdown-item" href="/applicationprocedure.xhtml">Application
+							Procedure</a> <a class="dropdown-item" href="/claimprocedure.xhtml">Claim
+							Procedure</a>
+					</div></li>
+				<li class="nav-item" style="margin-right: 5px; margin-bottom: 5px;"><a
+					href="/premiumcalculator.xhtml">
+						<button type="submit" class="btn btn-warning" ajax="false">
+							<i class="fa fa-money"></i> Premium Calculator
+						</button>
+				</a></li>
+				<li class="nav-item active"><a href="/user/home.xhtml"><button
+							type="button" class="btn btn-primary">
+							<i class="fa fa-sign-in"></i> Login
+						</button></a></li>
+			</ul>
+		</div>
+	</div>
+	</nav>
+
+	<div class="jumbotron jumbotron-fluid bg">
+		<div class="container">
+			<p>
+				<br /> <br />
+			</p>
+			<h1>
+				<b>Short Term Endowment Life Insurance</b>
+			</h1>
+			<br />
+			<h4 id="ws">&emsp;Start Planning Today for Save Your Life with
+				Benefit</h4>
+		</div>
+	</div>
+
+	<!-- Page Content -->
+	<div class="container">
+		<h1>
+			<b>SHORT TERM ENDOWMENT LIFE INSURANCE</b>
+		</h1>
+		<br />
+		<div class="row  my-2">
+			<div class="media   p-3 ">
+				<img src="/img/tree1.png" class="mr-3 mt-3" width="130" height="130" />
+				<div class="media-body col-lg-10">
+					<h3>Introduction</h3>
+					<p>&emsp;&emsp;&emsp;Short term endowment life policy gives
+						saving benefit, return on premium, tax exemption and protection
+						against the financial loss incurred by the death or permanent
+						disability of the person insured.</p>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class=" media   p-3">
+				<img src="/img/health-family.png" class="mr-3 mt-3" width="130"
+					height="130" />
+				<div class=" media-body col-lg-10">
+					<h3>Purpose</h3>
+					<ul>
+						<li>
+							<p>To provide financial support in the case of unexpected
+								tragedies.</p>
+						</li>
+						<li>
+							<p>To ensure that the certain amount of money are saved in
+								the desired term.</p>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media  p-3">
+				<img src="/img/people1.png" class="align-self-start mr-3" width="130"
+					height="130" />
+				<div class="media-body col-lg-10">
+					<h3>Insurable Persons</h3>
+					<ul>
+						<li>
+							<p>Anyone who has insurable interest in his or her own life.</p>
+						</li>
+						<li>
+							<p>Parent who has insurable interest in the lives of his or
+								her children.</p>
+						</li>
+						<li>
+							<p>Husband who has an insurable interest in the life of his
+								spouse and vice versa.</p>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media  p-3">
+				<img src="/img/agegroup.jpg" class="align-self-start mr-3"
+					width="130" height="130" />
+				<div class="media-body col-lg-10">
+					<h3>Insurable Age</h3>
+					<ul>
+						<li>
+							<p>Between 10 to 60 years old.</p>
+						</li>
+						<p>(If the insured person is within 10 -18 years, the approval
+							letter from their guardian will be needed.)</p>
+						<li>
+							<p>The person between the age of 10-18 years can insure with
+								the parent's agreement.</p>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media  p-3 ">
+				<img src="/img/calender.jpg" class="align-self-start mr-3"
+					width="140" height="140" />
+				<div class="media-body col-lg-10">
+					<h3>Policy Terms</h3>
+					<ul>
+						<li>
+							<p>5-years</p>
+						</li>
+						<li>
+							<p>7-years</p>
+						</li>
+						<li>
+							<p>10-years</p>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media   p-3">
+				<img src="/img/dollor.png" class="align-self-start mr-3" width="130"
+					height="100" />
+				<div class="media-body col-lg-10">
+					<h3>Sum Insured</h3>
+					<ul>
+						<li>
+							<p>Minimum 1,000,000 kyats to 50,000,000 kyats.</p>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media  p-3">
+				<img src="/img/payment.png" class="align-self-start mr-3" width="130"
+					height="100" />
+				<div class="media-body col-lg-10">
+					<h3>Premium Payment</h3>
+					<p>&emsp;&emsp;&emsp;Premium payment can be made monthly,
+						quarterly, bi-annually, annually as per insured person’s
+						preference.</p>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media  p-3">
+				<img src="/img/calc.png" class="align-self-start mr-3" width="130"
+					height="100" />
+				<div class="col-lg-10">
+					<h3>Premium Rate</h3>
+					<p>&emsp;&emsp;&emsp;Premium payment rate will be calculated
+						based on insured's age, policy term ane sum insured of the insured
+						person.</p>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media  p-3">
+				<img src="/img/pig.png" class="align-self-start mr-3" width="130"
+					height="100" />
+				<div class="media-body col-lg-10">
+					<h3>Advantages of short term endowment</h3>
+					<ul>
+						<li>
+							<p>Build a good saving habit.</p>
+						</li>
+						<li>
+							<p>Financial support for the family in unexpected tragedy.</p>
+						</li>
+						<li>
+							<p>Total Benefit/Maturity Benefit amount exceeds the premium
+								paid.</p>
+						</li>
+						<li>
+							<p>Personal Income Tax saving.</p>
+						</li>
+						<li>
+							<p>No tax shall be assessed on insurance indemnity or
+								maturity benefit.</p>
+						</li>
+						<li>
+							<p>No warrant from debtors is allowed to issue upon policy
+								benefits.</p>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media  p-3">
+				<img src="/img/benefit.png" class="align-self-start mr-3" width="130"
+					height="130" />
+				<div class="media-body col-lg-10">
+					<h3>Benefit</h3>
+					<ul>
+						<li>
+							<p>Maturity Benefit</p>
+						</li>
+						<p>&emsp;&emsp;- Once the policy is mature, the insured can
+							withdraw the sum assured in lump sum.</p>
+						<li>
+							<p>Death Benefit</p>
+						</li>
+						<p>&emsp;&emsp;- If the insured die during the Policy term,
+							sum assured will be paid to beneficiary.</p>
+						<li>
+							<p>Total Permanent Disability (TPD) Benefit</p>
+						</li>
+						<p>&emsp;&emsp;- If the insured is permanently and totally
+							disable due to accident or disease with total loss of earning
+							capacity when the policy is in force, the sum assured will be
+							paid in lump sum.</p>
+						<li>
+							<p>Paid-Up Policy</p>
+						</li>
+						<p>&emsp;&emsp;- If the insured can no longer pay the premium
+							while the Policy in force, the insured can change to the Paid-up
+							policy.</p>
+						<p>&emsp;&emsp;- Paid-up value will be provided to the insured
+							on the mature data stated in the Policy.</p>
+						<p>&emsp;&emsp;- If the insured died during the policy term,
+							only Paid-up value will be provided to the beneficiary.</p>
+						<li>
+							<p>Surrender Value or Cash Value</p>
+						</li>
+						<p>&emsp;&emsp;- Surrender value will be paid to the insured
+							in accordance with the Surrender value rate table when the
+							insured notified to surrender a Policy which is in foce to
+							withdraw the Surrender value.</p>
+						<li>
+							<p>Policy Loan</p>
+						</li>
+						<p>
+							&emsp;&emsp;- The insured has the right to get a loan from a
+							valid Policy.<br />&emsp;&ensp;&nbsp; - The amount of loan is
+							90% of the Surrender value.
+						</p>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="row my-2">
+			<div class="media  p-3">
+				<img src="/img/crosspeople.png" class="align-self-start mr-3"
+					width="130" height="130" />
+				<div class="media-body col-lg-10">
+					<h3>Exclusions</h3>
+					<p>&emsp;&emsp;&emsp;The policy does not provide Death Benefit
+						due to the following causes and only premium paid will be
+						returned.</p>
+					<ul>
+						<li>
+							<p>The occurrences of suicide within one year from policy
+								start date.</p>
+						</li>
+						<li>
+							<p>Death cases happened within one year from the policy
+								starting date and are caused by the existing diseases that are
+								not disclosed intentionally by the policy holder.</p>
+						</li>
+					</ul>
+					<p>&emsp;&emsp;&emsp;The policy does not provide Total
+						Permanent Disability Benefit due to the following causes and only
+						premium paid will be returned.</p>
+					<ul>
+						<li>
+							<p>Total Permanent Disability caused intentionally by
+								self-injury.</p>
+						</li>
+						<li>
+							<p>Total Permanent Disability caused by suicide.</p>
+						</li>
+						<li>
+							<p>Total Permanent Disability caused by abuse of drugs.</p>
+						</li>
+						<li>
+							<p>Total Permanent Disability caused by taking dangerous and
+								risky medicine.</p>
+						</li>
+						<li>
+							<p>Total Permanent Disability caused by the criminal
+								commitment.</p>
+						</li>
+						<li>
+							<p>Total Permanent Disability cases happened within one year
+								from the policy starting date and are caused by the existing
+								diseases that are not disclosed intentionally by the policy
+								holder.</p>
+						</li>
+					</ul>
+
+				</div>
+			</div>
+		</div>
+	</div>
+	<!-- /.container -->
+	<div class="mt-5 pt-5 pb-5 footer">
+		<div class="container">
+			<div class="row">
+				<div class="col-lg-5 col-xs-12 about-company">
+					<h2>For More Information</h2>
+					<p class="pr-5 text-white-50">Please contact us via phone or
+						via social media. We are here for you anytime.</p>
+					<p>
+						<a href="#"><i class="fa fa-facebook-square mr-1"
+							style="font-size: 35px;"></i></a><a href="#"><i
+							class="fa fa-linkedin-square" style="font-size: 35px;"></i></a>
+					</p>
+				</div>
+				<div class="col-lg-3 col-xs-12 links"></div>
+				<div class="col-lg-4 col-xs-12 location">
+					<h4 class="mt-lg-0 mt-sm-4">Address</h4>
+					<p>No. 22, Mingalar Road, Pyay Township, Yangon.</p>
+					<p class="mb-0">
+						<i class="fa fa-phone mr-3" style="font-size: 25px;"></i>(+95)
+						9753010834
+					</p>
+					<p>
+						<i class="fa fa-envelope-o mr-3" style="font-size: 25px;"></i>info@insurancemyanmar.com
+					</p>
+				</div>
+			</div>
+			<div class="row mt-5">
+				<div class="col copyright">
+					<p style="text-align: center;">
+						<small class="text-white-50">Copyright 2020 © IG2. All
+							Rights Reserved.</small>
+					</p>
+				</div>
+			</div>
+		</div>
+	</div>
+</h:body>
+
+</html>

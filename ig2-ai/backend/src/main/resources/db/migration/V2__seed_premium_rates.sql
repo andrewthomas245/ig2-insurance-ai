@@ -1,0 +1,40 @@
+-- Premium rates transcribed from the archived QuoteServiceImpl.calculate() ladder
+-- (2019), now data instead of hard-coded if/else branches.
+
+insert into premium_rate (product_code, term_years, age_min, age_max, annual_rate) values
+    ('ENDOWMENT',  5, 10, 27, 0.190800),
+    ('ENDOWMENT',  5, 28, 39, 0.192000),
+    ('ENDOWMENT',  5, 40, 44, 0.193200),
+    ('ENDOWMENT',  5, 45, 47, 0.194400),
+    ('ENDOWMENT',  5, 48, 50, 0.195600),
+    ('ENDOWMENT',  5, 51, 52, 0.196800),
+    ('ENDOWMENT',  5, 53, 54, 0.198000),
+    ('ENDOWMENT',  5, 55, 55, 0.199200),
+    ('ENDOWMENT',  5, 56, 56, 0.200400),
+    ('ENDOWMENT',  5, 57, 57, 0.201600),
+    ('ENDOWMENT',  5, 58, 58, 0.202800),
+    ('ENDOWMENT',  5, 59, 59, 0.204000),
+    ('ENDOWMENT',  5, 60, 60, 0.205200),
+
+    ('ENDOWMENT',  7, 10, 32, 0.130800),
+    ('ENDOWMENT',  7, 33, 40, 0.132000),
+    ('ENDOWMENT',  7, 41, 44, 0.133200),
+    ('ENDOWMENT',  7, 45, 47, 0.134400),
+    ('ENDOWMENT',  7, 48, 49, 0.135600),
+    ('ENDOWMENT',  7, 50, 51, 0.136800),
+    ('ENDOWMENT',  7, 52, 53, 0.138000),
+    ('ENDOWMENT',  7, 54, 54, 0.139200),
+    ('ENDOWMENT',  7, 55, 55, 0.140400),
+    ('ENDOWMENT',  7, 56, 57, 0.141600),
+    ('ENDOWMENT',  7, 58, 58, 0.144000),
+
+    ('ENDOWMENT', 10, 10, 34, 0.086400),
+    ('ENDOWMENT', 10, 35, 40, 0.087600),
+    ('ENDOWMENT', 10, 41, 44, 0.088800),
+    ('ENDOWMENT', 10, 45, 46, 0.090000),
+    ('ENDOWMENT', 10, 47, 48, 0.091200),
+    ('ENDOWMENT', 10, 49, 50, 0.092400),
+    ('ENDOWMENT', 10, 51, 52, 0.093600),
+    ('ENDOWMENT', 10, 53, 53, 0.094800),
+    ('ENDOWMENT', 10, 54, 54, 0.096000),
+    ('ENDOWMENT', 10, 55, 55, 0.097200);

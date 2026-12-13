@@ -1,0 +1,335 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:p="http://primefaces.org/ui">
+<h:head>
+	<title>IG2 Insurance</title>
+	<f:metadata charset="UTF-8" />
+	<f:metadata name="viewport"
+		content="width=device-width, initial-scale=1" />
+
+	<script src="/js/bootstrap.bundle.min.js">
+		
+	</script>
+
+	<link rel="stylesheet" type="text/css" href="/css/bootstrap.min.css" />
+	<link rel="stylesheet"
+		href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" />
+	<link rel="stylesheet" type="text/css" href="/css/allcss.css" />
+	<style type="text/css">
+.label {
+	width: 40%;
+	padding: 4px;
+}
+
+.value {
+	width: 50%;
+	padding: 4px;
+}
+
+.grid {
+	width: 100%;
+}
+
+.error {
+	color: red;
+}
+
+.outputLabel {
+	font-weight: bold;
+}
+
+.grid {
+	width: 33%;
+	padding: 4px;
+}
+
+.value {
+	font-weight: bold;
+}
+</style>
+</h:head>
+
+<h:body>
+	<!-- Navigation -->
+	<nav class="navbar navbar-expand-lg navbar-dark static-top" id="navbar">
+	<div class="container">
+		<a class="navbar-brand" href="#"> <img src="/img/logo_white.svg"
+			style="height: 70px" />
+		</a>
+		<button class="navbar-toggler" type="button" data-toggle="collapse"
+			data-target="#navbarResponsive" aria-controls="navbarResponsive"
+			aria-expanded="false" aria-label="Toggle navigation">
+			<span class="navbar-toggler-icon"></span>
+		</button>
+		<div class="collapse navbar-collapse" id="navbarResponsive">
+			<ul class="navbar-nav ml-auto">
+				<li class="nav-item"><a class="nav-link"
+					href="/user/home.xhtml"><i class="fa fa-home"
+						aria-hidden="true"></i> Home <span class="sr-only">(current)</span>
+				</a></li>
+				<li class="nav-item dropdown"><a
+					class="nav-link dropdown-toggle" href="#"
+					id="navbarDropdownMenuLink" data-toggle="dropdown"
+					aria-haspopup="true" aria-expanded="false"> <i
+						class="fa fa-certificate" aria-hidden="true" /> Quotes
+				</a>
+					<div class="dropdown-menu" aria-labelledby="navbarDropdownMenuLink">
+						<a class="dropdown-item" href="/user/createquote.xhtml"><i
+							class="fa fa-plus" aria-hidden="true"></i> Create A New Quote</a> <a
+							class="dropdown-item" href="/user/myquotes.xhtml"><i
+							class="fa fa-list-alt" aria-hidden="true"></i> My Quotes</a>
+					</div></li>
+				<li class="nav-item active"><a class="nav-link"
+					href="/user/mypolicies.xhtml"><i class="fa fa-product-hunt"
+						aria-hidden="true"></i> My Policies</a></li>
+				<li class="nav-item dropdown"><a
+					class="nav-link dropdown-toggle" href="#"
+					id="navbarDropdownMenuLink" data-toggle="dropdown"
+					aria-haspopup="true" aria-expanded="false"> <i
+						class="fa fa-user-circle-o" aria-hidden="true" />
+						#{request.userPrincipal.name}
+				</a>
+					<div class="dropdown-menu" aria-labelledby="navbarDropdownMenuLink">
+						<a class="dropdown-item" href="/user/myaccount.xhtml"><i
+							class="fa fa-user" aria-hidden="true"></i> My Account</a>
+					</div></li>
+				<li class="nav-item" style="margin-right: 5px; margin-bottom: 5px;">
+					<a href="/user/premiumcalculator.xhtml">
+						<button type="submit" class="btn btn-warning" ajax="false">
+							<i class="fa fa-money"></i> Premium Calculator
+						</button>
+				</a>
+				</li>
+				<li class="nav-item"><h:form
+						onsubmit="this.action='#{request.contextPath}/logout';">
+						<button type="submit" class="btn btn-primary" ajax="false">
+							<i class="fa fa-sign-out"></i> Logout
+						</button>
+					</h:form></li>
+			</ul>
+		</div>
+	</div>
+	</nav>
+
+
+	<br />
+
+	<div class="container">
+		<h2>Quote Detail</h2>
+		<p>Here are your quote details.</p>
+		<br />
+
+		<h:form id="form">
+			<p:growl id="growl" showDetail="true" />
+			<p:panel header="Personal Information">
+				<h:panelGrid columns="2" columnClasses="label, value">
+					<h:outputText value="Name: " />
+					<h:outputText value="#{quoteController.viewquote.name}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Gender: " />
+					<h:outputText value="#{quoteController.viewquote.gender}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Father's Name: " />
+					<h:outputText value="#{quoteController.viewquote.fathername}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Age: " />
+					<h:outputText value="#{quoteController.viewquote.age}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Date of Birth: " />
+					<h:outputText value="#{quoteController.viewquote.dob}"
+						styleClass="outputLabel">
+						<f:convertDateTime pattern="dd/MM/yyyy" />
+					</h:outputText>
+
+					<h:outputText value="NRC: " />
+					<h:outputText value="#{quoteController.viewquote.nrc}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Occupation: " />
+					<h:outputText value="#{quoteController.viewquote.occupation}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Phone: (+95)" />
+					<h:outputText value="#{quoteController.viewquote.phone}"
+						styleClass="outputLabel" />
+				</h:panelGrid>
+			</p:panel>
+			<br />
+			<p:panel header="Address Information">
+				<h:panelGrid columns="2" columnClasses="label, value">
+					<h:outputText value="Residence No: " />
+					<h:outputText value="#{quoteController.viewquote.residenceno}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Road or Street: " />
+					<h:outputText value="#{quoteController.viewquote.roadstreet}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Township: " />
+					<h:outputText value="#{quoteController.viewquote.township}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="City: " />
+					<h:outputText value="#{quoteController.viewquote.city}"
+						styleClass="outputLabel" />
+
+				</h:panelGrid>
+			</p:panel>
+			<br />
+			<p:panel header="Benificiary Information">
+				<h:panelGrid columns="2" columnClasses="label, value">
+					<h:outputText value="Benificiary's Name: " />
+					<h:outputText value="#{quoteController.viewquote.benificiaryname}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Benificiary's Gender: " />
+					<h:outputText value="#{quoteController.viewquote.benificiarygender}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Benificiary's NRC" />
+					<h:outputText value="#{quoteController.viewquote.benificiarynrc}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Relationship with Insurer: " />
+					<h:outputText value="#{quoteController.viewquote.relationship}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Benificiary's Phone: " />
+					<h:outputText value="#{quoteController.viewquote.benificiaryphone}"
+						styleClass="outputLabel" />
+
+					<h:outputText value="Benificiary's Address: " />
+					<h:outputText value="#{quoteController.viewquote.benificiaryaddress}"
+						styleClass="outputLabel" />
+				</h:panelGrid>
+			</p:panel>
+			<br />
+			<p:panel header="Payment Information">
+				<h:panelGrid columns="2" columnClasses="label, value">
+					<h:outputText value="Sum Insured: " />
+					<h:outputText value="#{quoteController.viewquote.suminsured}"
+						styleClass="outputLabel">
+						<f:convertNumber maxIntegerDigits="10" maxFractionDigits="1"
+							pattern="######## Kyats" />
+					</h:outputText>
+
+					<h:outputText value="Policy Term: " />
+					<h:outputText value="#{quoteController.viewquote.policyterm}"
+						styleClass="outputLabel">
+						<f:convertNumber maxIntegerDigits="10" maxFractionDigits="1"
+							pattern="######## Years" />
+					</h:outputText>
+
+					<h:outputText value="Payment Plan: " />
+					<h:outputText value="#{quoteController.viewquote.premiumplan}"
+						styleClass="outputLabel">
+						<f:convertNumber maxIntegerDigits="10" maxFractionDigits="1"
+							pattern="######## Months" />
+					</h:outputText>
+
+					<h:outputText value="Monthly Premium: " />
+					<h:outputText value="#{quoteController.viewquote.monthlypremium}"
+						styleClass="outputLabel">
+						<f:convertNumber maxIntegerDigits="10" maxFractionDigits="1"
+							pattern="######## Kyats" />
+					</h:outputText>
+
+					<h:outputText value="Quarterly Premium: " />
+					<h:outputText value="#{quoteController.viewquote.quarterlypremium}"
+						styleClass="outputLabel">
+						<f:convertNumber maxIntegerDigits="10" maxFractionDigits="1"
+							pattern="######## Kyats" />
+					</h:outputText>
+
+					<h:outputText value="Bi-annually Premium: " />
+					<h:outputText value="#{quoteController.viewquote.halfyearpremium}"
+						styleClass="outputLabel">
+						<f:convertNumber maxIntegerDigits="10" maxFractionDigits="1"
+							pattern="######## Kyats" />
+					</h:outputText>
+
+					<h:outputText value="Yearly Premium: " />
+					<h:outputText value="#{quoteController.viewquote.yearlypremium}"
+						styleClass="outputLabel">
+						<f:convertNumber maxIntegerDigits="10" maxFractionDigits="1"
+							pattern="######## Kyats" />
+					</h:outputText>
+
+					<h:outputText value="Total Pay Amount: " />
+					<h:outputText value="#{quoteController.viewquote.totalpayamount}"
+						styleClass="outputLabel">
+						<f:convertNumber maxIntegerDigits="10" maxFractionDigits="1"
+							pattern="######## Kyats" />
+					</h:outputText>
+				</h:panelGrid>
+			</p:panel>
+			<br />
+			<p:commandButton value="Buy Policy"
+				action="#{policyController.getToPolicy(quoteController.viewquote)}"
+				update="growl" process="@this" />
+			<p:commandButton value="Edit Quote" style="margin-left:20px;"
+				action="#{quoteController.getToEdit(quoteController.viewquote)}"
+				update="growl" process="@this" />
+			<p:commandButton value="Delete Quote" style="margin-left:20px;"
+				action="#{quoteController.delete(quoteController.viewquote)}"
+				update="growl" process="@this">
+				<p:confirm header="Confirmation" message="Are you sure?"
+					icon="pi pi-exclamation-triangle" />
+			</p:commandButton>
+
+			<p:confirmDialog global="true" showEffect="fade" hideEffect="fade">
+				<p:commandButton value="Yes" type="button"
+					styleClass="ui-confirmdialog-yes" icon="pi pi-check" />
+				<p:commandButton value="No" type="button"
+					styleClass="ui-confirmdialog-no" icon="pi pi-times" />
+			</p:confirmDialog>
+		</h:form>
+	</div>
+
+	<!-- /.container -->
+	<div class="mt-5 pt-5 pb-5 footer">
+		<div class="container">
+			<div class="row">
+				<div class="col-lg-5 col-xs-12 about-company">
+					<h2>For More Information</h2>
+					<p class="pr-5 text-white-50">Please contact us via phone or
+						via social media. We are here for you anytime.</p>
+					<p>
+						<a href="#"><i class="fa fa-facebook-square mr-1"
+							style="font-size: 35px;"></i></a><a href="#"><i
+							class="fa fa-linkedin-square" style="font-size: 35px;"></i></a>
+					</p>
+				</div>
+				<div class="col-lg-3 col-xs-12 links"></div>
+				<div class="col-lg-4 col-xs-12 location">
+					<h4 class="mt-lg-0 mt-sm-4">Address</h4>
+					<p>No. 22, Mingalar Road, Pyay Township, Yangon.</p>
+					<p class="mb-0">
+						<i class="fa fa-phone mr-3" style="font-size: 25px;"></i>(+95)
+						9753010834
+					</p>
+					<p>
+						<i class="fa fa-envelope-o mr-3" style="font-size: 25px;"></i>info@insurancemyanmar.com
+					</p>
+				</div>
+			</div>
+			<div class="row mt-5">
+				<div class="col copyright">
+					<p style="text-align: center;">
+						<small class="text-white-50">Copyright 2020 © IG2. All
+							Rights Reserved.</small>
+					</p>
+				</div>
+			</div>
+		</div>
+	</div>
+</h:body>
+
+</html>

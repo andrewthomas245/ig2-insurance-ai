@@ -1,0 +1,15 @@
+logging:
+  level:
+    root: INFO
+    com.ig2: INFO
+    org.hibernate.SQL: WARN
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never

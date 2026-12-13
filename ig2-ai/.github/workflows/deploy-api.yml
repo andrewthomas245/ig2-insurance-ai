@@ -1,0 +1,62 @@
+name: deploy-api
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ig2-ai/backend/**"
+      - "ig2-ai/infra/cloudrun.yaml"
+      - ".github/workflows/deploy-api.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image reference
+        id: image
+        run: |
+          owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          repo="$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')"
+          echo "ref=ghcr.io/${owner}/${repo}/api:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        run: |
+          docker build -t "${{ steps.image.outputs.ref }}" ig2-ai/backend
+          docker push "${{ steps.image.outputs.ref }}"
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy ig2-ai \
+            --image "${{ steps.image.outputs.ref }}" \
+            --region "${GCP_REGION:-us-central1}" \
+            --allow-unauthenticated \
+            --min-instances 0 \
+            --max-instances 1 \
+            --cpu 1 \
+            --memory 1Gi \
+            --set-env-vars "DATABASE_URL=${{ secrets.DATABASE_URL }},DATABASE_USER=${{ secrets.DATABASE_USER }},DATABASE_PASSWORD=${{ secrets.DATABASE_PASSWORD }},APP_JWT_SECRET=${{ secrets.APP_JWT_SECRET }},APP_CORS_ORIGINS=${{ secrets.APP_CORS_ORIGINS }},SPRING_PROFILES_ACTIVE=prod"
+        env:
+          GCP_REGION: us-central1
