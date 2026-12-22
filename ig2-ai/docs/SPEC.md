@@ -599,6 +599,16 @@ error messages/stack traces in responses.
 - **Testing**:
   - `PremiumCalculatorTest` (3 unit tests): exact breakdown for 10-year age 30, missing
     band rejection, HALF_UP rounding;
+  - `AdminPolicyServiceTest` (7 unit tests): pending-first and newest-first admin ordering,
+    cover dates and `effectiveDate + termYears`, idempotent activation preserving existing
+    dates, filling a missing end date, disallowed targets, claimed rejection, unknown policy;
+  - `PaymentServiceTest` (9 unit tests): payment persistence fields, exact yearly-premium
+    activation, below-threshold stays Pending, no re-activation after Active, smaller final
+    payment below 10,000, below-minimum/balance/fully-paid rejections, claimed rejection and
+    duplicate reference conflict;
+  - `ClaimServiceTest` (6 unit tests): Pending rejection, duplicate precedence, yearly
+    premium gate, Maturity total-premium gate, Death claim with yearly premium paid and
+    Maturity claim when fully paid; verifies claim persistence and policy closure;
   - `ContextSmokeTest` (1): Spring context loads with in-memory H2;
   - `ApiIntegrationTest` (14): full API flow register → quote (3 beneficiaries) →
     confirm with first payment method → first installment recorded → `PENDING` → pay
@@ -621,7 +631,7 @@ error messages/stack traces in responses.
     rejects activating a `CLAIMED` policy with `POLICY_CLAIMED`, preserves the
     yearly-premium claim gate, validation/role errors); framework errors (invalid UUID
     path 400, unknown path 404, wrong method 405, malformed body 400) — all on in-memory H2;
-  - total: **19 tests** (14 API + 3 unit + 1 context + 1 skipped Postgres smoke).
+  - total: **41 tests** (14 API + 25 unit + 1 context + 1 skipped Postgres smoke).
   - `ApplicationSmokeTest` (1, Docker-gated): Testcontainers PostgreSQL validates Flyway
     `V1`–`V4` + Hibernate `ddl-auto=validate`; skipped when Docker is unavailable (runs in
     CI).
