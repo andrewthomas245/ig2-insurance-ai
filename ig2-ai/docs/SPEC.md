@@ -5,7 +5,7 @@
 | **Status** | Phase 1 implemented and verified |
 | **Last updated** | 2026-12-22 |
 | **Scope** | Core insurance domain, REST API, JWT auth, React SPA, local/deploy setup |
-| **Related** | [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`ROADMAP.md`](ROADMAP.md) · [`AI-DESIGN.md`](AI-DESIGN.md) · [`../README.md`](../README.md) |
+| **Related** | [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`ROADMAP.md`](ROADMAP.md) · [`AI-DESIGN.md`](AI-DESIGN.md) · [`../../README.md`](../../README.md) |
 
 This is the authoritative functional and interface specification for what is built in
 `ig2-ai/`. Phase 2–5 (AI tools, RAG, MCP server, claim document intake, evals) are specified
@@ -380,7 +380,7 @@ error messages/stack traces in responses.
 | AC-7 | App can be launched from an IDE (`InsuranceApplication`, `local` profile) with the same behaviour as the jar/Maven run. | IDE run instructions + `mvn spring-boot:run` check |
 | AC-8 | Deployment assets exist for a $0 stack: Dockerfile, Cloud Run manifest, Pages env docs, CI workflow. | Static review |
 
-Latest local verification: **2026-12-22** — see [`../README.md`](../README.md#verified-locally).
+Latest local verification: **2026-12-22** — see [`../../README.md`](../../README.md#verified-locally).
 
 ---
 

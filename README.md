@@ -1,15 +1,246 @@
-# Talent Group Two — Final Project (archived)
+# IG2 Insurance AI
 
-The original 2019 Spring Boot 2.0 + JSF/PrimeFaces application is kept read-only in
-[`talentfinalproject/`](talentfinalproject/) as a domain reference. It is not maintained.
+A full-stack insurance application for the **IG2 short-term endowment life** product:
+**Spring Boot 4.2 REST API** (Java 21) + **React 19 SPA**.
 
-The modern rebuild lives in [`ig2-ai/`](ig2-ai/README.md):
+It covers the complete policy lifecycle — premium calculation, quote creation and
+confirmation, policy issuance, premium payments with automatic activation, and claim
+submission — on a deterministic rate-table pricing engine with JWT authentication and
+owner-scoped data access. The codebase is structured as a foundation for the AI showcase
+(Spring AI tools, cited RAG, MCP server, evals) planned in Phases 2–5.
 
-- Spring Boot 4.2 / Java 21 / Spring Security 7 / Hibernate 7
-- PostgreSQL + Flyway, rate-table premium engine, `BigDecimal` money
-- React 19 + Vite SPA, JWT API, ownership-scoped queries
-- Roadmap for AI tools, cited RAG, MCP server and evals
+**Status: Phase 1 complete — core domain, auth, quote → policy → payment → claim.**
 
-Start with [`ig2-ai/README.md`](ig2-ai/README.md), the Phase 1 specification in
-[`ig2-ai/docs/SPEC.md`](ig2-ai/docs/SPEC.md), and
-[`ig2-ai/docs/ARCHITECTURE.md`](ig2-ai/docs/ARCHITECTURE.md).
+| Phase | Scope | State |
+|---|---|---|
+| 1 | Domain, rate-table premium engine, JWT auth, quote/policy/payment/claim API, React SPA | ✅ done |
+| 2 | AI tools + RAG over product docs (citations), pgvector | ⏳ |
+| 3 | MCP server (stdio + streamable HTTP) | ⏳ |
+| 4 | Claim document intake (R2 + extraction) | ⏳ |
+| 5 | Evals, observability, hardening | ⏳ |
+
+See [`ig2-ai/docs/SPEC.md`](ig2-ai/docs/SPEC.md) for the functional/API specification,
+and [`ig2-ai/docs/ROADMAP.md`](ig2-ai/docs/ROADMAP.md) /
+[`ig2-ai/docs/ARCHITECTURE.md`](ig2-ai/docs/ARCHITECTURE.md) for the plan and design.
+
+## Stack
+
+- **Java 21**, **Spring Boot 4.2**, Spring Security 7 (JWT resource server), Spring Data JPA / Hibernate 7
+- **PostgreSQL 17 + Flyway** (Neon in production; pgvector from Phase 2)
+- **Local dev**: H2 `local` profile (no Docker) or Postgres via `docker-compose.yml`
+- **React 19 + Vite + TypeScript + TanStack Query**
+- **Spring AI 2.1** (Phase 2), **MCP server** (Phase 3)
+- OpenAPI via springdoc, Actuator probes for Cloud Run
+
+## Layout
+
+The application lives in [`ig2-ai/`](ig2-ai/):
+
+```
+ig2-ai/
+  backend/        Spring Boot API (Maven, Dockerfile)
+  web/            React SPA (Vite)
+  infra/          Cloud Run manifest, env examples
+  docs/           spec, architecture, roadmap, AI design, ADRs, RAG corpus, evals
+  .github/        CI + deploy workflows
+```
+
+## Quickstart
+
+Prerequisites: JDK 21, Node 22+. Docker is optional — use the H2 `local` profile if you
+don't have Postgres. Commands below run from the repository root.
+
+### Run locally without Docker (H2, port 8081 — the usual local setup)
+
+This project runs on **8081** locally because 8080 is often occupied by another app.
+
+```powershell
+# 1. API (H2 file at ig2-ai/backend/.data, seeded rates + demo user)
+cd ig2-ai\backend
+.\mvnw.cmd -DskipTests package
+java -jar target\ig2-insurance-ai-0.1.0-SNAPSHOT.jar --spring.profiles.active=local --server.port=8081
+
+# 2. Web (new terminal, from repository root)
+cd ig2-ai\web
+npm install
+$env:VITE_API_BASE="http://localhost:8081"
+npm run dev
+```
+
+Or run `InsuranceApplication` from IntelliJ/Eclipse with the `local` profile (see
+[Run from IntelliJ](#run-from-intellij-normal-development)).
+
+- App: **http://localhost:5173** (or http://127.0.0.1:5173)
+- API: **http://localhost:8081** · Swagger: http://localhost:8081/swagger-ui.html
+- Demo account: **demo / demo1234**
+- Data is stored in `ig2-ai/backend/.data/` (delete that folder while the app is stopped to reset).
+- Flyway is disabled in this profile; the app seeds the same `premium_rate` rows and demo
+  user. Production still uses Postgres + Flyway; H2 is only used when `local` is active.
+- `ig2-ai/web/.env.local` (git-ignored) can hold `VITE_API_BASE=http://localhost:8081` for
+  local dev; otherwise set the variable in the shell as shown above. Without
+  `VITE_API_BASE`, the Vite dev proxy targets port 8080.
+
+### Run with Docker + Postgres
+
+```bash
+# 1. Database
+docker compose -f ig2-ai/docker-compose.yml up -d db
+
+# 2. API (http://localhost:8080, Swagger at /swagger-ui.html)
+cd ig2-ai/backend
+./mvnw spring-boot:run            # Windows: mvnw.cmd spring-boot:run
+
+# 3. Web (new terminal, from repository root; http://localhost:5173)
+cd ig2-ai/web
+npm install
+npm run dev
+```
+
+Default Postgres settings match `docker-compose.yml` (`ig2/ig2@localhost:5432/ig2`).
+Override with `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `APP_JWT_SECRET`
+(32+ chars). On a fresh clone the Vite dev proxy targets `http://localhost:8080`, matching
+this mode.
+
+Register a user in the UI, then create a quote and confirm it.
+
+## API
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/api/auth/register` | public | create account, returns JWT |
+| POST | `/api/auth/login` | public | login, returns JWT |
+| GET | `/api/auth/me` | JWT | current user |
+| GET | `/api/products` | public | product metadata |
+| POST | `/api/products/premium` | public | premium calculator |
+| GET/POST | `/api/quotes` | JWT | list / create draft quote |
+| GET/DELETE | `/api/quotes/{id}` | JWT | detail / soft-delete draft |
+| POST | `/api/quotes/{id}/confirm` | JWT | issue a `PENDING` policy |
+| GET | `/api/policies` | JWT | list policies (with total paid) |
+| GET | `/api/policies/{id}` | JWT | policy detail + payments + claims |
+| POST/GET | `/api/policies/{id}/payments` | JWT | record / list premium payments |
+| POST/GET | `/api/policies/{id}/claims` | JWT | submit / list claims |
+
+All money is `BigDecimal`; the LLM (Phase 2) never computes premiums — it calls `POST /api/products/premium`.
+Full request/response shapes and error codes are in [`ig2-ai/docs/SPEC.md`](ig2-ai/docs/SPEC.md).
+
+## Run from IntelliJ (normal development)
+
+1. **Open** `ig2-ai/backend/pom.xml` as a Maven project. Project SDK: **21 (Temurin)**.
+2. Open `src/main/java/com/ig2/insurance/InsuranceApplication.java` and click the green run arrow.
+3. Edit the generated Run Configuration:
+   - **Working directory:** `...\ig2-ai\backend`
+   - **Program arguments:** `--spring.profiles.active=local --server.port=8081`
+     (this works for both "Application" and "Spring Boot" run configurations)
+   - Optional: **Active profiles:** `local` (uses H2, no Docker)
+4. Run. The console prints `Started InsuranceApplication` (and
+   `Local demo account created: demo / demo1234` on a first run).
+5. Swagger check: http://localhost:8081/swagger-ui.html
+6. Frontend: open a terminal in `ig2-ai/web` and run `npm run dev`; the local
+   `.env.local` already points the SPA at port 8081.
+
+Without the `local` profile the app uses `application.yml` → Postgres at
+`localhost:5432` + Flyway, which is why an IDE run fails when Docker/Postgres isn't running.
+Alternatives: start `docker compose up -d db` first, or point `DATABASE_URL` at Neon.
+
+Eclipse: **File → Import → Existing Maven Projects**, run `InsuranceApplication`,
+then set `SPRING_PROFILES_ACTIVE=local` (and optionally `--server.port=8081`) in the Run Configuration.
+
+### Troubleshooting local runs
+
+| Symptom | Cause / fix |
+|---|---|
+| `Connection refused` to `localhost:5432` at startup | Default profile expects Postgres. Use the `local` profile (H2), or start `docker compose up -d db`. |
+| `Port 8080 was already in use` | Add `--server.port=8081`. Start Vite with `VITE_API_BASE=http://localhost:8081`. |
+| Browser CORS error | Add the SPA origin to `app.cors.allowed-origins` / `APP_CORS_ORIGINS` (`http://localhost:5173` and `http://127.0.0.1:5173` are set for `local`). |
+| Want a clean local database | Stop the app and delete `ig2-ai/backend/.data/`; rates and the demo user are reseeded on next start. |
+| `mvnw` not recognised on Windows | Use `ig2-ai\backend\mvnw.cmd`, or the globally installed `mvn`. |
+
+## Deploy for $0 (Dec 2026)
+
+| Piece | Service | Limits to respect |
+|---|---|---|
+| API | **Cloud Run** (1 vCPU / 1 GiB, min=0, max=1) | 2M req, 180k vCPU-s, 360k GiB-s, 1 GB egress/month |
+| DB | **Neon** free | 100 CU-h, 1 GB storage, 5 GB egress; scale-to-zero |
+| Web | **Cloudflare Pages** | static, unlimited requests |
+| Docs (Phase 4) | **Cloudflare R2** | 10 GB storage, no egress fees |
+| LLM (Phase 2) | Gemini free / Groq / OpenRouter free | quotas fluctuate — cache and degrade gracefully |
+| CI/images | GitHub Actions + GHCR | 2,000 min/mo private, public images free |
+
+### 1. Neon
+
+Create a project, copy the **pooled** JDBC URL (append `?sslmode=require`), then set
+`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` in Cloud Run.
+
+### 2. Cloud Run
+
+Run from the repository root:
+
+```bash
+gcloud run deploy ig2-ai \
+  --source ig2-ai/backend \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --memory 1Gi --cpu 1 \
+  --min-instances 0 --max-instances 1 \
+  --set-env-vars DATABASE_URL='jdbc:postgresql://...',DATABASE_USER='...',DATABASE_PASSWORD='...',APP_JWT_SECRET='...' \
+  --set-env-vars APP_CORS_ORIGINS='https://your-pages-domain.pages.dev',SPRING_PROFILES_ACTIVE=prod
+```
+
+Or use `ig2-ai/infra/cloudrun.yaml` + `ig2-ai/backend/Dockerfile` and the workflow at
+`ig2-ai/.github/workflows/deploy-api.yml`.
+
+**Deploy notes**
+
+- The workflow pushes the image to GHCR. Make the package public (repo → Packages) or switch
+  the workflow to Artifact Registry, otherwise Cloud Run cannot pull it.
+- Prefer Secret Manager over plain env vars for `DATABASE_PASSWORD` and `APP_JWT_SECRET`
+  (`--update-secrets`); the env-var form is shown for brevity and breaks if a value has a comma.
+- Set `SPRING_PROFILES_ACTIVE=prod` (the manifest and workflow already do).
+
+**Guardrails:** create a $1 budget alert; keep `max-instances=1`; build images in GitHub
+Actions and push to GHCR (Cloud Build bills separately); keep static assets on Pages.
+
+### 3. Cloudflare Pages
+
+- Root directory: `ig2-ai/web`
+- Build command: `npm run build`, output dir: `dist`
+- Env var: `VITE_API_BASE=https://<cloud-run-url>`
+- Add the Pages domain to `APP_CORS_ORIGINS` on Cloud Run.
+- `ig2-ai/web/public/_redirects` already handles SPA routing.
+
+## Verified locally
+
+Last verified: **2026-12-22** (local H2 profile, Windows, JDK 21.0.13, Maven 3.9.11).
+
+| Check | Result |
+|---|---|
+| `ig2-ai/backend/mvnw.cmd verify` | 7 tests, 1 skipped (Docker-gated Postgres smoke test) |
+| `ig2-ai/web/npm run build` | TypeScript + Vite build clean |
+| End-to-end API test | register → quote → confirm → pay → activate → claim |
+| Ownership regression | a second user gets 404 on another user's quote |
+| IDE-equivalent run | `mvn spring-boot:run` with the `local` profile: starts, health 200, `demo` login OK |
+| Local jar run | `java -jar … --spring.profiles.active=local --server.port=8081`: health 200, SPA + API reachable |
+
+The Postgres/Flyway schema check runs in CI via Testcontainers (`ApplicationSmokeTest`).
+
+## Background
+
+This application reimplements the IG2 product and policy lifecycle from the 2019
+coursework codebase (Spring Boot 2.0 + JSF/PrimeFaces), replacing the stack and fixing its
+known design issues:
+
+| 2019 original | This app |
+|---|---|
+| `Quotes` entity, `if/else` premium ladder | `Quote` + `premium_rate` table + `PremiumCalculator` |
+| `Users`, BCrypt, `WebSecurityConfigurerAdapter`, CSRF off | `AppUser`, SecurityFilterChain, stateless JWT, CSRF N/A |
+| `Addresses`/`Benificiaries` 1-1 tables keyed by quote id | `@Embeddable` value objects owned by `Quote` |
+| `Policies`, `Payments`, `Claims` | Same aggregates, real status enums, multiple claims per policy |
+| JSF `p:wizard` screens | Multi-step React forms |
+| `ddl-auto=update`, `double` money, `java.util.Date` | Flyway, `BigDecimal`, `java.time` |
+| IDOR-prone `fetchBy*` lookups | Every repository query scoped by `user_id` |
+
+## Next
+
+Phase 2 adds `spring-ai` tools, pgvector RAG with citations, and the MCP endpoint. See
+[`ig2-ai/docs/SPEC.md`](ig2-ai/docs/SPEC.md) for what Phase 1 delivers and
+[`ig2-ai/docs/AI-DESIGN.md`](ig2-ai/docs/AI-DESIGN.md) for the AI design.
