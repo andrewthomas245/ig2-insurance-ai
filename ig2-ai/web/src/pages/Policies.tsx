@@ -23,8 +23,8 @@ export default function Policies() {
           <h1>Policies</h1>
           <p className="muted">
             A policy starts Pending. Paying the yearly premium in full activates it automatically;
-            an annual first installment activates it immediately. An administrator can also change
-            the status manually.
+            an annual first installment activates it immediately. An administrator can also
+            activate a pending policy manually.
           </p>
         </div>
         <Link className="btn btn-ghost" to="/quotes">
