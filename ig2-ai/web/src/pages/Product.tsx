@@ -106,21 +106,21 @@ const sections: ProductSection[] = [
         <li>
           <strong>Maturity Benefit</strong>
           <span>
-            - Once the policy is mature, the insured can withdraw the sum assured in lump
+            Once the policy is mature, the insured can withdraw the sum assured in lump
             sum.
           </span>
         </li>
         <li>
           <strong>Death Benefit</strong>
           <span>
-            - If the insured die during the Policy term, sum assured will be paid to
+            If the insured die during the Policy term, sum assured will be paid to
             beneficiary.
           </span>
         </li>
         <li>
           <strong>Total Permanent Disability (TPD) Benefit</strong>
           <span>
-            - If the insured is permanently and totally disable due to accident or disease
+            If the insured is permanently and totally disable due to accident or disease
             with total loss of earning capacity when the policy is in force, the sum
             assured will be paid in lump sum.
           </span>

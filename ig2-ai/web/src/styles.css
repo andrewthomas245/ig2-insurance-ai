@@ -874,18 +874,30 @@ tr:last-child td {
   margin-top: 0.25rem;
 }
 
-.benefit-list {
+.product-copy .benefit-list {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding-left: 0;
   list-style: none;
-  padding-left: 1rem;
 }
 
-.benefit-list li + li {
-  margin-top: 0.8rem;
+.benefit-list li {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.product-copy .benefit-list li + li {
+  margin-top: 0;
 }
 
 .benefit-list strong {
   display: block;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.benefit-list span {
+  display: block;
 }
 
 .contact-page > p {
