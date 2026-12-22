@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { ClaimDto, PaymentDto, PaymentMethod, PolicySummary } from "../api/types";
 import Modal from "../components/Modal";
@@ -79,6 +79,7 @@ function PolicyCard({
   onChanged: () => void;
   onNotify: (content: ModalContent) => void;
 }) {
+  const navigate = useNavigate();
   const [action, setAction] = useState<"pay" | "claim" | null>(null);
   const fullyPaid = policy.totalPaid >= policy.totalPremium;
   const canPay = policy.status !== "CLAIMED" && !fullyPaid;
@@ -252,23 +253,10 @@ function PolicyCard({
       {action === "claim" && (
         <ClaimForm
           policy={policy}
-          onDone={(claim) => {
+          onDone={() => {
             setAction(null);
             onChanged();
-            onNotify({
-              title: "Claim submitted",
-              body: (
-                <>
-                  <p>
-                    Claim type: {claim.reason}. Claim status: {titleCase(claim.status)}.
-                  </p>
-                  <p>
-                    Policy {policy.policyNumber} is now Claimed. The policy is closed to further
-                    payments and claims.
-                  </p>
-                </>
-              )
-            });
+            navigate("/claims/success");
           }}
         />
       )}

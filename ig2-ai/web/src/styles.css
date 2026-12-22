@@ -376,6 +376,15 @@ textarea:focus {
   color: var(--danger);
 }
 
+.btn-success {
+  background: #267a18;
+  color: #fff;
+}
+
+.btn-success:hover {
+  background: #1e6513;
+}
+
 .btn-small {
   padding: 0.4rem 0.7rem;
   font-size: 0.85rem;
@@ -944,6 +953,39 @@ tr:last-child td {
   font-size: 18px;
   line-height: 1;
   white-space: nowrap;
+}
+
+.claim-success-page {
+  width: min(640px, 92vw);
+  padding: clamp(2rem, 6vw, 4rem) clamp(1.25rem, 5vw, 3rem);
+  text-align: center;
+}
+
+.claim-success-page h1 {
+  margin-bottom: 1.1rem;
+  color: #0057b8;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  font-weight: 800;
+}
+
+.claim-success-lead {
+  margin: 0 auto;
+  max-width: 46ch;
+  font-size: clamp(1rem, 2.2vw, 1.2rem);
+}
+
+.claim-success-mark {
+  display: block;
+  width: min(200px, 55vw);
+  height: auto;
+  margin: 2rem auto 2.25rem;
+}
+
+.claim-success-action {
+  min-width: 190px;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  font-size: 1rem;
 }
 
 .faq-intro {

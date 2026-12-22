@@ -5,6 +5,7 @@ import type { Role } from "./api/types";
 import About from "./pages/About";
 import Admin from "./pages/Admin";
 import ApplicationProcedure from "./pages/ApplicationProcedure";
+import ClaimSuccess from "./pages/ClaimSuccess";
 import Claims from "./pages/Claims";
 import Contact from "./pages/Contact";
 import Faqs from "./pages/Faqs";
@@ -90,7 +91,9 @@ function NavBar() {
             <NavLink to="/product">Product</NavLink>
             <NavLink to="/faqs">FAQs</NavLink>
             <NavLink to="/application-procedure">Application</NavLink>
-            <NavLink to="/claims">Claims</NavLink>
+            <NavLink to="/claims" end>
+              Claims
+            </NavLink>
             <NavLink to="/contact">Contact</NavLink>
             <NavLink to="/premium-calculator">Calculator</NavLink>
             {user?.role === "CUSTOMER" && (
@@ -203,6 +206,14 @@ export default function App() {
             element={
               <Protected role="CUSTOMER">
                 <Policies />
+              </Protected>
+            }
+          />
+          <Route
+            path="/claims/success"
+            element={
+              <Protected role="CUSTOMER">
+                <ClaimSuccess />
               </Protected>
             }
           />

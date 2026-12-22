@@ -309,7 +309,8 @@ After success:
 
 - further payments → `422 POLICY_CLAIMED`;
 - further claims → `409 CLAIM_EXISTS`;
-- the SPA shows the policy as Claimed and hides payment/claim actions;
+- the SPA shows the policy as Claimed and hides payment/claim actions, and redirects to the
+  `/claims/success` page with **Go To My Policies**;
 - claim review transitions (`UNDER_REVIEW`, `APPROVED`, `REJECTED`, `PAID`) are not driven
   by endpoints yet; `reviewedAt`, `approvedAmount`, `decisionNote` stay `null`.
 
