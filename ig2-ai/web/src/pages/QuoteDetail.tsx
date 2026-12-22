@@ -103,9 +103,6 @@ export default function QuoteDetail() {
     <div className="container page detail-container">
       <div className="page-head">
         <div>
-          <span className="card-kicker">
-            {data.productCode === "ENDOWMENT" ? "Short-Term Endowment Life" : data.productCode}
-          </span>
           <div className="detail-title-line">
             <h1>Quote detail</h1>
             <span className={`badge badge-${data.status.toLowerCase()}`}>
@@ -113,6 +110,7 @@ export default function QuoteDetail() {
             </span>
           </div>
           <p className="muted">
+            {data.productCode === "ENDOWMENT" ? "Short-Term Endowment Life" : data.productCode} ·{" "}
             {data.insuredName} · Created {formatDate(data.createdAt)}
           </p>
         </div>

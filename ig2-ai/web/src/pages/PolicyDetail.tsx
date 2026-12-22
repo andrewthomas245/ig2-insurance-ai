@@ -80,7 +80,6 @@ export default function PolicyDetail() {
     <div className="container page detail-container">
       <div className="page-head">
         <div>
-          <span className="card-kicker">Policy</span>
           <div className="detail-title-line">
             <h1>{data.policyNumber}</h1>
             <span className={`badge badge-${data.status.toLowerCase()}`}>
@@ -88,8 +87,8 @@ export default function PolicyDetail() {
             </span>
           </div>
           <p className="muted">
-            {data.insuredName} ·{" "}
-            {data.productCode === "ENDOWMENT" ? "Short-Term Endowment Life" : data.productCode}
+            {data.productCode === "ENDOWMENT" ? "Short-Term Endowment Life" : data.productCode} ·{" "}
+            {data.insuredName}
           </p>
         </div>
         <div className="page-head-actions">
