@@ -256,6 +256,7 @@ export default function NewQuote() {
               <input
                 type="date"
                 required
+                max={new Date().toISOString().slice(0, 10)}
                 value={form.dateOfBirth}
                 onChange={(e) => set("dateOfBirth", e.target.value)}
               />

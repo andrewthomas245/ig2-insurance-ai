@@ -279,6 +279,194 @@ class ApiIntegrationTest {
         assertThat(attempt.statusCode()).isEqualTo(404);
     }
 
+    @Test
+    void validatesAuthAndProtectedEndpoints() throws Exception {
+        HttpResponse<String> weak = send("POST", "/api/auth/register", """
+                {"username":"weakuser","email":"weak@example.com","password":"short"}
+                """, null);
+        assertThat(weak.statusCode()).isEqualTo(400);
+        assertThat(weak.body()).contains("VALIDATION_FAILED");
+
+        String username = "auth" + UUID.randomUUID().toString().substring(0, 8);
+        String email = username + "@example.com";
+        HttpResponse<String> reg = send("POST", "/api/auth/register", """
+                {"username":"%s","email":"%s","password":"Passw0rd123"}
+                """.formatted(username, email), null);
+        assertThat(reg.statusCode()).isEqualTo(201);
+
+        HttpResponse<String> dupUsername = send("POST", "/api/auth/register", """
+                {"username":"%s","email":"other-%s","password":"Passw0rd123"}
+                """.formatted(username.toUpperCase(), email), null);
+        assertThat(dupUsername.statusCode()).isEqualTo(409);
+        assertThat(dupUsername.body()).contains("USERNAME_TAKEN");
+
+        HttpResponse<String> dupEmail = send("POST", "/api/auth/register", """
+                {"username":"other%s","email":"%s","password":"Passw0rd123"}
+                """.formatted(username, email.toUpperCase()), null);
+        assertThat(dupEmail.statusCode()).isEqualTo(409);
+        assertThat(dupEmail.body()).contains("EMAIL_TAKEN");
+
+        HttpResponse<String> wrongPassword = send("POST", "/api/auth/login", """
+                {"username":"%s","password":"WrongPass123"}
+                """.formatted(username), null);
+        assertThat(wrongPassword.statusCode()).isEqualTo(401);
+        assertThat(wrongPassword.body()).contains("UNAUTHORIZED");
+
+        assertThat(send("GET", "/api/quotes", null, null).statusCode()).isEqualTo(401);
+        assertThat(send("GET", "/api/quotes", null, "not-a-jwt").statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void validatesQuotePremiumAndLifecycleRules() throws Exception {
+        String token = register("val");
+
+        HttpResponse<String> emptyBeneficiaries = send("POST", "/api/quotes", quoteJson("[]"), token);
+        assertThat(emptyBeneficiaries.statusCode()).isEqualTo(400);
+        assertThat(emptyBeneficiaries.body()).contains("VALIDATION_FAILED", "beneficiaries");
+
+        HttpResponse<String> tooHighSum = send("POST", "/api/quotes",
+                QUOTE_JSON.replace("\"sumInsured\": 50000000", "\"sumInsured\": 50000001"), token);
+        assertThat(tooHighSum.statusCode()).isEqualTo(400);
+        assertThat(tooHighSum.body()).contains("VALIDATION_FAILED", "sumInsured");
+
+        HttpResponse<String> tooLowSum = send("POST", "/api/quotes",
+                QUOTE_JSON.replace("\"sumInsured\": 50000000", "\"sumInsured\": 999999"), token);
+        assertThat(tooLowSum.statusCode()).isEqualTo(400);
+        assertThat(tooLowSum.body()).contains("VALIDATION_FAILED", "sumInsured");
+
+        HttpResponse<String> futureDob = send("POST", "/api/quotes",
+                QUOTE_JSON.replace("\"dateOfBirth\": \"1996-01-01\"", "\"dateOfBirth\": \"2999-01-01\""), token);
+        assertThat(futureDob.statusCode()).isEqualTo(400);
+        assertThat(futureDob.body()).contains("VALIDATION_FAILED", "dateOfBirth");
+
+        HttpResponse<String> unknownProduct = send("POST", "/api/products/premium", """
+                {"productCode":"WHOLE","age":30,"termYears":10,"sumInsured":50000000}
+                """, null);
+        assertThat(unknownProduct.statusCode()).isEqualTo(422);
+        assertThat(unknownProduct.body()).contains("UNKNOWN_PRODUCT");
+
+        HttpResponse<String> premiumTooHigh = send("POST", "/api/products/premium", """
+                {"productCode":"ENDOWMENT","age":30,"termYears":10,"sumInsured":50000001}
+                """, null);
+        assertThat(premiumTooHigh.statusCode()).isEqualTo(400);
+        assertThat(premiumTooHigh.body()).contains("VALIDATION_FAILED");
+
+        HttpResponse<String> noBand = send("POST", "/api/products/premium", """
+                {"productCode":"ENDOWMENT","age":5,"termYears":10,"sumInsured":50000000}
+                """, null);
+        assertThat(noBand.statusCode()).isEqualTo(422);
+        assertThat(noBand.body()).contains("NO_RATE_FOR_BAND");
+
+        HttpResponse<String> deletable = send("POST", "/api/quotes", QUOTE_JSON, token);
+        String deletableId = jsonString(deletable.body(), "id");
+        assertThat(send("DELETE", "/api/quotes/" + deletableId, null, token).statusCode()).isEqualTo(204);
+        assertThat(send("GET", "/api/quotes/" + deletableId, null, token).statusCode()).isEqualTo(404);
+
+        HttpResponse<String> issued = send("POST", "/api/quotes", QUOTE_JSON, token);
+        String issuedId = jsonString(issued.body(), "id");
+        assertThat(send("POST", "/api/quotes/" + issuedId + "/confirm", null, token).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> secondConfirm = send("POST", "/api/quotes/" + issuedId + "/confirm", null, token);
+        assertThat(secondConfirm.statusCode()).isEqualTo(409);
+        assertThat(secondConfirm.body()).contains("POLICY_EXISTS");
+
+        HttpResponse<String> editIssued = send("PUT", "/api/quotes/" + issuedId, QUOTE_JSON, token);
+        assertThat(editIssued.statusCode()).isEqualTo(422);
+        assertThat(editIssued.body()).contains("QUOTE_HAS_POLICY");
+
+        HttpResponse<String> deleteIssued = send("DELETE", "/api/quotes/" + issuedId, null, token);
+        assertThat(deleteIssued.statusCode()).isEqualTo(422);
+        assertThat(deleteIssued.body()).contains("QUOTE_HAS_POLICY");
+    }
+
+    @Test
+    void validatesPaymentsClaimsAndFrameworkErrors() throws Exception {
+        String token = register("checks");
+        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, token);
+        String quoteId = jsonString(created.body(), "id");
+        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, token);
+        String policyId = jsonString(policy.body(), "id");
+
+        HttpResponse<String> pendingClaim = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, token);
+        assertThat(pendingClaim.statusCode()).isEqualTo(422);
+        assertThat(pendingClaim.body()).contains("POLICY_NOT_ACTIVE");
+
+        HttpResponse<String> badClaimType = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Accident"}
+                """, token);
+        assertThat(badClaimType.statusCode()).isEqualTo(400);
+        assertThat(badClaimType.body()).contains("VALIDATION_FAILED");
+
+        HttpResponse<String> tooSmall = pay(policyId, "5000.00", "KBZ", token);
+        assertThat(tooSmall.statusCode()).isEqualTo(422);
+        assertThat(tooSmall.body()).contains("PAYMENT_BELOW_MINIMUM");
+
+        HttpResponse<String> badMethod = send("POST", "/api/policies/" + policyId + "/payments", """
+                {"amount":100000.00,"method":"CARD","reference":"PAY-%s"}
+                """.formatted(UUID.randomUUID()), token);
+        assertThat(badMethod.statusCode()).isEqualTo(400);
+        assertThat(badMethod.body()).contains("MALFORMED_REQUEST");
+
+        String reference = "PAY-DUP-" + UUID.randomUUID();
+        String firstPayment = """
+                {"amount":100000.00,"method":"KBZ","reference":"%s"}
+                """.formatted(reference);
+        assertThat(send("POST", "/api/policies/" + policyId + "/payments", firstPayment, token).statusCode())
+                .isEqualTo(201);
+        HttpResponse<String> duplicateReference = send("POST", "/api/policies/" + policyId + "/payments",
+                firstPayment, token);
+        assertThat(duplicateReference.statusCode()).isEqualTo(409);
+        assertThat(duplicateReference.body()).contains("DUPLICATE_REFERENCE");
+
+        // Leave a 7,000 balance: the final payment below 10,000 must still be payable.
+        assertThat(pay(policyId, "43093000.00", "KBZ", token).statusCode()).isEqualTo(201);
+        HttpResponse<String> belowMin = pay(policyId, "5000.00", "AYA", token);
+        assertThat(belowMin.statusCode()).isEqualTo(422);
+        assertThat(belowMin.body()).contains("PAYMENT_BELOW_MINIMUM");
+        assertThat(pay(policyId, "7000.00", "CB", token).statusCode()).isEqualTo(201);
+        HttpResponse<String> fullyPaid = pay(policyId, "10000.00", "AGD", token);
+        assertThat(fullyPaid.statusCode()).isEqualTo(422);
+        assertThat(fullyPaid.body()).contains("POLICY_FULLY_PAID");
+
+        HttpResponse<String> badUuid = send("GET", "/api/quotes/not-a-uuid", null, token);
+        assertThat(badUuid.statusCode()).isEqualTo(400);
+        assertThat(badUuid.body()).contains("MALFORMED_REQUEST");
+
+        HttpResponse<String> unknownPath = send("GET", "/api/does-not-exist", null, token);
+        assertThat(unknownPath.statusCode()).isEqualTo(404);
+        assertThat(unknownPath.body()).contains("NOT_FOUND");
+
+        HttpResponse<String> wrongMethod = send("PATCH", "/api/quotes", "{}", token);
+        assertThat(wrongMethod.statusCode()).isEqualTo(405);
+        assertThat(wrongMethod.body()).contains("METHOD_NOT_ALLOWED");
+
+        HttpResponse<String> malformed = send("POST", "/api/quotes", "{not-json", token);
+        assertThat(malformed.statusCode()).isEqualTo(400);
+        assertThat(malformed.body()).contains("MALFORMED_REQUEST");
+    }
+
+    @Test
+    void cannotAccessAnotherUsersPolicyOrRecords() throws Exception {
+        String ownerToken = register("ownp");
+        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, ownerToken);
+        String quoteId = jsonString(created.body(), "id");
+        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, ownerToken);
+        String policyId = jsonString(policy.body(), "id");
+
+        String otherToken = register("othp");
+        assertThat(send("GET", "/api/policies/" + policyId, null, otherToken).statusCode()).isEqualTo(404);
+        assertThat(send("GET", "/api/policies/" + policyId + "/payments", null, otherToken).statusCode()).isEqualTo(404);
+        assertThat(send("GET", "/api/policies/" + policyId + "/claims", null, otherToken).statusCode()).isEqualTo(404);
+        assertThat(pay(policyId, "100000.00", "KBZ", otherToken).statusCode()).isEqualTo(404);
+        assertThat(send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, otherToken).statusCode()).isEqualTo(404);
+        assertThat(send("PUT", "/api/quotes/" + quoteId, QUOTE_JSON, otherToken).statusCode()).isEqualTo(404);
+        assertThat(send("DELETE", "/api/quotes/" + quoteId, null, otherToken).statusCode()).isEqualTo(404);
+    }
+
     private HttpResponse<String> pay(String policyId, String amount, String method, String token) throws Exception {
         String body = """
                 {"amount":%s,"method":"%s","reference":"PAY-%s"}

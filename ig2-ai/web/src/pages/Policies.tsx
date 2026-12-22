@@ -102,6 +102,9 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
         {fullyPaid && policy.status !== "CLAIMED" && (
           <span className="muted small">Premium paid in full</span>
         )}
+        {policy.status === "CLAIMED" && (
+          <span className="muted small">Policy claimed — closed to further payments.</span>
+        )}
         {policy.status === "ACTIVE" && (
           <button
             className="btn btn-small btn-ghost"
@@ -127,7 +130,7 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
           policy={policy}
           onDone={() => {
             setAction(null);
-            onChanged("Claim submitted for review.");
+            onChanged("Claim submitted. Policy status is now Claimed.");
           }}
         />
       )}
@@ -137,13 +140,15 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
 
 function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => void }) {
   const remaining = Math.max(policy.totalPremium - policy.totalPaid, 0);
-  const defaultAmount = Math.min(Math.max(policy.installmentPremium, 10_000), remaining);
+  const minAmount = Math.min(10_000, remaining);
+  const defaultAmount = Math.min(Math.max(policy.installmentPremium, minAmount), remaining);
   const [amount, setAmount] = useState(defaultAmount);
   const [method, setMethod] = useState<PaymentMethod>("KBZ");
   const [reference, setReference] = useState(() => `PAY-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
+  const amountValid = Number.isFinite(amount) && amount >= minAmount && amount <= remaining;
 
   const pay = useMutation({
-    mutationFn: () => api.pay(policy.id, { amount: Number(amount), method, reference }),
+    mutationFn: () => api.pay(policy.id, { amount: Number(amount), method, reference: reference.trim() }),
     onSuccess: onDone
   });
 
@@ -159,14 +164,17 @@ function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => 
         <span>Amount (MMK)</span>
         <input
           type="number"
-          min={10_000}
+          min={minAmount}
           max={remaining}
-          step={1000}
+          step="0.01"
           value={amount}
           onChange={(event) => setAmount(Number(event.target.value))}
           required
         />
-        <span className="muted small">Amount left: {formatMoney(remaining)}</span>
+        <span className="muted small">
+          Amount left: {formatMoney(remaining)}
+          {minAmount > 0 ? ` · min ${formatMoney(minAmount)}` : ""}
+        </span>
       </label>
       <label className="field">
         <span>Bank / method</span>
@@ -179,9 +187,19 @@ function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => 
       </label>
       <label className="field">
         <span>Reference</span>
-        <input value={reference} onChange={(event) => setReference(event.target.value)} required />
+        <input
+          value={reference}
+          onChange={(event) => setReference(event.target.value)}
+          pattern=".*\S.*"
+          title="Reference cannot be blank"
+          required
+        />
       </label>
-      <button className="btn btn-primary" type="submit" disabled={pay.isPending}>
+      <button
+        className="btn btn-primary"
+        type="submit"
+        disabled={pay.isPending || !amountValid || !reference.trim()}
+      >
         {pay.isPending ? "Recording…" : "Record payment"}
       </button>
       {pay.error && <div className="alert alert-error">{errorMessage(pay.error)}</div>}

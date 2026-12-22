@@ -21,6 +21,9 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class PaymentService {
 
+    /** Legacy minimum installment; the last payment may equal a smaller remaining balance. */
+    private static final BigDecimal MINIMUM_PAYMENT = new BigDecimal("10000");
+
     private final PaymentRepository payments;
     private final PolicyService policyService;
 
@@ -44,6 +47,11 @@ public class PaymentService {
         }
 
         BigDecimal remaining = totalPremium.subtract(alreadyPaid);
+        BigDecimal minimumPayment = remaining.min(MINIMUM_PAYMENT);
+        if (request.amount().compareTo(minimumPayment) < 0) {
+            throw new DomainException("PAYMENT_BELOW_MINIMUM",
+                    "Payment amount must be at least " + minimumPayment);
+        }
         if (request.amount().compareTo(remaining) > 0) {
             throw new DomainException("PAYMENT_EXCEEDS_BALANCE",
                     "Payment amount exceeds the amount left to pay: " + remaining);

@@ -66,7 +66,7 @@ public final class PolicyDtos {
     }
 
     public record PaymentRequest(
-            @NotNull @DecimalMin("10000") @Digits(integer = 12, fraction = 2) BigDecimal amount,
+            @NotNull @DecimalMin("0.01") @Digits(integer = 12, fraction = 2) BigDecimal amount,
             @NotNull PaymentMethod method,
             @NotBlank @Size(max = 80) String reference
     ) {

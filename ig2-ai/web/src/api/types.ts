@@ -1,6 +1,6 @@
 export type Gender = "MALE" | "FEMALE" | "OTHER";
 export type PaymentFrequency = "MONTHLY" | "QUARTERLY" | "SEMI_ANNUAL" | "ANNUAL";
-export type QuoteStatus = "DRAFT" | "POLICY_ISSUED" | "CANCELLED";
+export type QuoteStatus = "DRAFT" | "POLICY_ISSUED";
 export type PolicyStatus = "PENDING" | "ACTIVE" | "CLAIMED";
 export type PaymentMethod = "KBZ" | "AYA" | "CB" | "AGD";
 export type PaymentStatus = "RECORDED" | "REVERSED";

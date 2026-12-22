@@ -43,7 +43,8 @@ quote is rejected with `NO_RATE_FOR_BAND`. The application never returns a zero 
 
 Payments can be made as installments (for example monthly, quarterly or semi-annually) up
 to the total premium for the term, using KBZ, AYA, CB or AGD, with a minimum payment of
-10,000 MMK and a maximum of the amount left to pay.
+10,000 MMK (or the remaining balance when it is smaller) and a maximum of the amount left
+to pay.
 
 ## Beneficiary
 

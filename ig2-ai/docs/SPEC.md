@@ -68,7 +68,7 @@ valid `Authorization: Bearer <jwt>` token.
    **soft-delete** while no policy exists. Delete/edit is rejected once a policy is issued.
 5. **Confirm quote** ("Buy Policy"): quote becomes `POLICY_ISSUED`; exactly one `PENDING`
    policy is issued.
-6. **Pay premium** (KBZ/AYA/CB/AGD, min 10,000, at most the amount left):
+6. **Pay premium** (KBZ/AYA/CB/AGD, min 10,000 or the smaller remaining balance, at most the amount left):
    `PENDING` until total paid ≥ annual premium → `ACTIVE` (effective/end dates set). While
    `ACTIVE`, further installments are accepted until `totalPaid = totalPremium`.
    `PENDING → ACTIVE → CLAIMED`.
@@ -90,6 +90,9 @@ valid `Authorization: Bearer <jwt>` token.
   - `email`: valid email, ≤ 255 chars, unique (case-insensitive, stored lowercase);
   - `password`: 8–72 chars with at least one letter and one digit, stored as BCrypt hash.
   - Duplicate username → `409 USERNAME_TAKEN`; duplicate email → `409 EMAIL_TAKEN`.
+  - the SPA register form also requires a matching Confirm password (checked client-side),
+    trims username/email, and mirrors these rules with HTML pattern hints; the server remains
+    authoritative.
 - **Login** (`POST /api/auth/login`, `200`) accepts `username` (case-insensitive) + `password`;
   invalid credentials or disabled account → `401 UNAUTHORIZED`.
 - **Me** (`GET /api/auth/me`, `200`) returns the authenticated user.
@@ -153,13 +156,15 @@ valid `Authorization: Bearer <jwt>` token.
 - **Update** (`PUT /api/quotes/{id}`, `200`, JWT): edits a quote while no policy exists
   (legacy "Edit Quote"). Accepts the same body as create, recalculates age/premium and
   replaces the beneficiaries and all quote fields. Once a policy is issued the edit is
-  rejected with `422 QUOTE_HAS_POLICY`.
+  rejected with `422 QUOTE_HAS_POLICY` (checked before draft status), otherwise a non-draft
+  quote gives `422 QUOTE_NOT_DRAFT`.
 - **Delete** (`DELETE /api/quotes/{id}`, `204`, JWT): soft-deletes a `DRAFT` quote
-  (`deleted_at` timestamp). Non-draft → `422 QUOTE_NOT_DRAFT`. A quote with an issued
-  policy cannot be deleted (`422 QUOTE_HAS_POLICY`); in practice only drafts are deletable.
+  (`deleted_at` timestamp). A quote with an issued policy cannot be deleted
+  (`422 QUOTE_HAS_POLICY`, checked first); other non-drafts → `422 QUOTE_NOT_DRAFT`.
 - **Confirm** (`POST /api/quotes/{id}/confirm`, `201`, JWT): issues a policy for a `DRAFT`
   quote (FR-4, legacy "Buy Policy" step). Only drafts can be confirmed
-  (`422 QUOTE_NOT_DRAFT`); duplicate issue → `409 POLICY_EXISTS`. On success the quote
+  (`422 QUOTE_NOT_DRAFT`); an existing policy for the quote → `409 POLICY_EXISTS` (checked
+  first, so repeat confirm is idempotent-safe at the API level). On success the quote
   status becomes `POLICY_ISSUED`.
 
 ### FR-4 Policy issuance
@@ -180,18 +185,23 @@ valid `Authorization: Bearer <jwt>` token.
 
 - **Record payment** (`POST /api/policies/{id}/payments`, `201`, JWT), mirroring the
   archived premium ledger:
-  - `amount` between **10,000** and the amount left to pay, with ≤ 2 decimals;
+  - `amount` ≥ **10,000** (or the exact remaining balance when it is smaller than 10,000)
+    and ≤ the amount left to pay, with ≤ 2 decimals. The DTO requires `≥ 0.01`; the service
+    enforces the minimum with `min(10,000, remaining)` → `422 PAYMENT_BELOW_MINIMUM` and the
+    cap → `422 PAYMENT_EXCEEDS_BALANCE` (both blocked when fully paid → `422 POLICY_FULLY_PAID`);
   - `method` in `KBZ`, `AYA`, `CB`, `AGD` (the archived bank options);
   - `reference` non-blank ≤ 80 chars and globally unique → duplicate gives
-    `409 DUPLICATE_REFERENCE`;
+    `409 DUPLICATE_REFERENCE` (the SPA trims the reference before sending);
   - rejected if policy is `CLAIMED` → `422 POLICY_CLAIMED`;
   - rejected if total paid already equals/reaches `totalPremium` (`annualPremium × termYears`)
     → `422 POLICY_FULLY_PAID`;
   - rejected if `amount` exceeds `totalPremium − totalPaid` →
     `422 PAYMENT_EXCEEDS_BALANCE`;
   - stored as `RECORDED` with `paidAt = now` (UTC). This is a ledger; no real money moves.
-  - The SPA pre-fills the amount with the next `installmentPremium` (clamped between 10,000
-    and the amount left), matching the legacy "first portion" payment behaviour.
+  - The SPA pre-fills the amount with the next `installmentPremium` (clamped between
+    `min(10,000, remaining)` and the amount left), sets the input `min` to that minimum and
+    `step="0.01"`, and disables submit when the amount is out of range or the reference is
+    blank, matching the legacy "first portion" payment behaviour.
 - **Activation**: after recording a payment, if the policy is `PENDING` and the sum of its
   payments ≥ `annualPremium`, the policy becomes `ACTIVE` with
   `effectiveDate = today (UTC)` and `endDate = effectiveDate + termYears`.
@@ -247,7 +257,7 @@ Routes (client-side, `BrowserRouter`):
 - The JWT is kept in `localStorage` under `ig2.token` for demo simplicity and attached as
   `Authorization: Bearer …`; 401 clears the session.
 - Server state is fetched with TanStack Query; forms show RFC 7807 `detail` and validation
-  field errors.
+  field errors (the SPA `errorMessage` helper flattens `errors` field messages).
 - The SPA never computes premiums itself; the server is authoritative.
 
 ### FR-9 Local development modes
@@ -272,7 +282,7 @@ Routes (client-side, `BrowserRouter`):
 | `AppUser` | username, email, passwordHash, role, enabled | unique username/email; BCrypt hash; default `enabled=true` |
 | `Quote` | user, product, insured details, embedded `Address`, 1–3 `Beneficiary` values (`quote_beneficiary`, ordered), sumInsured, term, frequency, rate/premium snapshot, status, `deletedAt` | sum insured 1,000,000–50,000,000; 1–3 beneficiaries; editable/deletable only while `DRAFT` (no policy); one policy at most; premium snapshot recalculated on edit |
 | `Policy` | quote (1‑1), policyNumber, status, effectiveDate, endDate, annualPremium | unique quote; unique policy number; `PENDING → ACTIVE` only when total paid ≥ annual premium; `ACTIVE → CLAIMED` on claim submission |
-| `Payment` | policy (N‑1), amount, method, status, reference, paidAt | unique reference; amount 10,000 ≤ amount ≤ remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim or when fully paid |
+| `Payment` | policy (N‑1), amount, method, status, reference, paidAt | unique reference; amount ≥ min(10,000, remaining) and ≤ remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim or when fully paid |
 | `Claim` | policy (N‑1 **unique**), status, reason, signatureKey, review fields | one claim per policy; only for `ACTIVE` policies; `Maturity` only when total premium fully paid; submitting sets policy to `CLAIMED` |
 | `PremiumRate` | productCode, termYears, ageMin, ageMax, annualRate | unique `(product, term, ageMin, ageMax)`; `ageMin ≤ ageMax` |
 
@@ -358,20 +368,23 @@ Errors are RFC 7807 `ProblemDetail` JSON with a stable machine-readable `code` p
 | HTTP | `code` | Trigger |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | Bean-validation failures; `errors` map field → message |
-| 400 | `MALFORMED_REQUEST` | Unparseable body / wrong enum or date format |
+| 400 | `MALFORMED_REQUEST` | Unparseable body, wrong enum or date format, or invalid path/query parameter (e.g. non-UUID id) |
 | 401 | `UNAUTHORIZED` | Bad login credentials / invalid principal |
-| 404 | `NOT_FOUND` | Missing or not-owned quote/policy |
+| 404 | `NOT_FOUND` | Missing or not-owned quote/policy (and its payments/claims), or unknown endpoint |
+| 405 | `METHOD_NOT_ALLOWED` | Unsupported HTTP method for an existing endpoint |
 | 409 | `USERNAME_TAKEN`, `EMAIL_TAKEN` | Registration conflict |
-| 409 | `POLICY_EXISTS` | Confirming an already-confirmed quote |
+| 409 | `POLICY_EXISTS` | Confirming a quote that already has a policy |
 | 409 | `CLAIM_EXISTS` | Second claim on the same policy |
 | 409 | `DUPLICATE_REFERENCE` | Payment reference already used |
 | 409 | `DATA_INTEGRITY` | Other database constraint conflict |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | Request `Content-Type` is not `application/json` |
 | 422 | `UNKNOWN_PRODUCT` | Product code not `ENDOWMENT` |
 | 422 | `NO_RATE_FOR_BAND` | No premium rate for term/age |
-| 422 | `QUOTE_NOT_DRAFT` | Confirm or delete on a non-draft quote |
+| 422 | `QUOTE_NOT_DRAFT` | Confirm/edit/delete on a non-draft quote without a policy |
 | 422 | `QUOTE_HAS_POLICY` | Edit/delete a quote that already has a policy |
 | 422 | `POLICY_CLAIMED` | Payment on a `CLAIMED` policy |
 | 422 | `POLICY_FULLY_PAID` | Payment when `totalPaid >= totalPremium` |
+| 422 | `PAYMENT_BELOW_MINIMUM` | Payment below 10,000 (unless it equals a smaller remaining balance) |
 | 422 | `PAYMENT_EXCEEDS_BALANCE` | Payment larger than `totalPremium − totalPaid` |
 | 422 | `CLAIM_NOT_ELIGIBLE` | `Maturity` claim before the total premium is paid in full |
 | 422 | `POLICY_NOT_ACTIVE` | Claim on a non-`ACTIVE` policy |
@@ -423,11 +436,19 @@ error messages/stack traces in responses.
   - `PremiumCalculatorTest` (3 unit tests): exact breakdown for 10-year age 30, missing
     band rejection, HALF_UP rounding;
   - `ContextSmokeTest` (1): Spring context loads with in-memory H2;
-  - `ApiIntegrationTest` (6): full API flow register → quote (with 3 beneficiaries) →
+  - `ApiIntegrationTest` (10): full API flow register → quote (with 3 beneficiaries) →
     confirm → pay → activate → claim → policy `CLAIMED` (second claim 409, payment after
     claim 422); quote edit before policy and blocked after; installment payments, balance
-    cap, fully-paid cap and `Maturity` eligibility; cross-user 404 ownership regression;
-    4-beneficiary rejection; unknown-relationship rejection; on in-memory H2;
+    cap, fully-paid cap, `Maturity` eligibility and the smaller-remaining final payment;
+    cross-user 404 ownership regression (quotes, policies, payments, claims); 4-beneficiary
+    and unknown-relationship rejections; auth/registration validation (weak password,
+    case-insensitive username/email conflicts, wrong password, missing/invalid JWT);
+    quote premium/lifecycle validation (empty beneficiaries, sum-insured bounds, future DOB,
+    unknown product, premium bounds, no rate band, soft-delete 404, confirm preconditions);
+    payment/claim validation (claim type, below-minimum, duplicate reference, invalid method,
+    fully-paid); framework errors (invalid UUID path 400, unknown path 404, wrong method 405,
+    malformed body 400) — all on in-memory H2;
+  - total: **15 tests** (10 API + 3 unit + 1 context + 1 skipped Postgres smoke).
   - `ApplicationSmokeTest` (1, Docker-gated): Testcontainers PostgreSQL validates Flyway
     `V1`–`V4` + Hibernate `ddl-auto=validate`; skipped when Docker is unavailable (runs in
     CI).
@@ -449,7 +470,8 @@ error messages/stack traces in responses.
 | AC-4 | A second user receives 404 for another user's quote/policy (and its payments/claims). | `ApiIntegrationTest` |
 | AC-5 | Premium example: age 30, term 10, sum insured 50,000,000 MMK → annual premium 4,320,000.00 MMK. | `PremiumCalculatorTest`, `/api/products/premium` |
 | AC-5a | A quote accepts 1–3 beneficiaries (ordered), the SPA adds them with the plus button up to 3, Relationship is a dropdown, and a 4th is rejected with `400 VALIDATION_FAILED`. | `ApiIntegrationTest`, manual SPA run |
-| AC-5b | Business flow/state rules mirror the archive: edit quote before policy only; payments via `KBZ`/`AYA`/`CB`/`AGD`, min 10,000, capped at total premium; policy `PENDING → ACTIVE → CLAIMED`; one claim per policy with `Death`/`Permanently Disabled`/`Maturity` (maturity only when fully paid); claimed policies reject further claims/payments. | `ApiIntegrationTest`, manual SPA run |
+| AC-5b | Business flow/state rules mirror the archive: edit quote before policy only; payments via `KBZ`/`AYA`/`CB`/`AGD`, min 10,000 (or the smaller remaining balance as the final payment), capped at total premium; policy `PENDING → ACTIVE → CLAIMED`; one claim per policy with `Death`/`Permanently Disabled`/`Maturity` (maturity only when fully paid); claimed policies reject further claims/payments. | `ApiIntegrationTest`, manual SPA run |
+| AC-5c | Validation and error responses are consistent: field validation with `400 VALIDATION_FAILED`, malformed/param errors `400 MALFORMED_REQUEST`, unknown paths `404 NOT_FOUND`, wrong methods `405 METHOD_NOT_ALLOWED`, wrong content type `415 UNSUPPORTED_MEDIA_TYPE`; SPA surfaces field errors and checks confirm-password/patterns. | `ApiIntegrationTest`, manual SPA run |
 | AC-6 | App runs locally without Docker using the `local` profile (H2) and demo account `demo` / `demo1234`; SPA on 5173 reaches API on 8081. | Local run |
 | AC-7 | App can be launched from an IDE (`InsuranceApplication`, `local` profile) with the same behaviour as the jar/Maven run. | IDE run instructions + `mvn spring-boot:run` check |
 | AC-8 | Deployment assets exist for a $0 stack: Dockerfile, Cloud Run manifest, Pages env docs, CI workflow. | Static review |
@@ -488,5 +510,5 @@ Latest local verification: **2026-12-22** — see [`../../README.md`](../../READ
 | `ddl-auto=update`, `double` money, `java.util.Date` | Flyway migrations, `BigDecimal`, `java.time` |
 | Unscoped `fetchBy*` repository methods | Owner-scoped queries (`findByIdAndUserId`, …) |
 | Quote editable/deletable until "Buy Policy"; single `CUSTOMER` user role | Same: draft quote edit (`PUT /api/quotes/{id}`), single role |
-| Policy `Pending → Active → Claimed`; payments by `KBZ`/`AYA`/`CB`/`AGD`, min 10,000, max amount left | Same rules, enforced server-side (`PaymentService`), installment pre-fill |
+| Policy `Pending → Active → Claimed`; payments by `KBZ`/`AYA`/`CB`/`AGD`, min 10,000 (or smaller remaining balance), max amount left | Same rules, enforced server-side (`PaymentService`), installment pre-fill |
 | Claim 1‑1 policy; claim closes policy; claim types `Death`/`Permenently Disabled`/`Maturity` | One claim per policy (`ux_claim_policy`), claim type `Permanently Disabled` (spelling fixed), `Maturity` only when fully paid, policy becomes `CLAIMED` |

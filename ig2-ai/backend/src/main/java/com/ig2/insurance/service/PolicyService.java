@@ -49,11 +49,11 @@ public class PolicyService {
     @Transactional
     public PolicyDtos.PolicySummary issue(UUID quoteId) {
         Quote quote = quoteService.requireOwned(quoteId);
+        if (policies.existsByQuoteId(quoteId)) {
+            throw new ConflictException("POLICY_EXISTS", "There is a policy already created with this quote");
+        }
         if (quote.getStatus() != QuoteStatus.DRAFT) {
             throw new DomainException("QUOTE_NOT_DRAFT", "Only draft quotes can be confirmed");
-        }
-        if (policies.existsByQuoteId(quoteId)) {
-            throw new ConflictException("POLICY_EXISTS", "A policy already exists for this quote");
         }
 
         Policy policy = new Policy();

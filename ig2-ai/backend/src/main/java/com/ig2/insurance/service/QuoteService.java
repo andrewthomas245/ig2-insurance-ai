@@ -72,8 +72,11 @@ public class QuoteService {
     @Transactional
     public QuoteDtos.Detail update(UUID id, QuoteDtos.CreateRequest request) {
         Quote quote = requireOwned(id);
-        if (quote.getStatus() != QuoteStatus.DRAFT || policies.existsByQuoteId(id)) {
+        if (policies.existsByQuoteId(id)) {
             throw new DomainException("QUOTE_HAS_POLICY", "This quote can't be edited because a policy already exists for it");
+        }
+        if (quote.getStatus() != QuoteStatus.DRAFT) {
+            throw new DomainException("QUOTE_NOT_DRAFT", "Only draft quotes can be edited");
         }
         apply(quote, request);
         quotes.save(quote);
@@ -129,11 +132,12 @@ public class QuoteService {
     @Transactional
     public void delete(UUID id) {
         Quote quote = requireOwned(id);
+        if (policies.existsByQuoteId(id)) {
+            throw new DomainException("QUOTE_HAS_POLICY",
+                    "This quote can't be deleted as there is a policy already created with this quote");
+        }
         if (quote.getStatus() != QuoteStatus.DRAFT) {
             throw new DomainException("QUOTE_NOT_DRAFT", "Only draft quotes can be deleted");
-        }
-        if (policies.existsByQuoteId(id)) {
-            throw new DomainException("QUOTE_HAS_POLICY", "A quote with an issued policy cannot be deleted");
         }
         quote.setDeletedAt(Instant.now());
         quotes.save(quote);

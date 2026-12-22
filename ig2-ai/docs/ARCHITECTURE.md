@@ -50,7 +50,7 @@ Rules:
 | `AppUser` | username, email, passwordHash, role | unique username/email; BCrypt hash |
 | `Quote` | insured details, embedded `Address`, ordered 1–3 `Beneficiary` collection, sum insured, term, frequency, premium snapshot, status | 1–3 beneficiaries; premium snapshot recalculated on draft edit, immutable once policy issued; edit/delete only while `DRAFT` |
 | `Policy` | quote (1-1), policyNumber, status, effective/end date, annual premium | one policy per quote; `PENDING → ACTIVE` only when total paid ≥ annual premium; `ACTIVE → CLAIMED` on claim submission |
-| `Payment` | policy (N-1), amount, method, status, reference, paidAt | unique reference; amount 10,000–remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim/fully paid |
+| `Payment` | policy (N-1), amount, method, status, reference, paidAt | unique reference; amount ≥ min(10,000, remaining) and ≤ remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim/fully paid |
 | `Claim` | policy (N-1 unique), status, reason, signatureKey, review fields | one claim per policy; only `ACTIVE` policies; `Maturity` only when total premium fully paid; claim sets policy `CLAIMED` |
 | `PremiumRate` | product, term, age band, annual rate | unique band; `ageMin ≤ ageMax` |
 

@@ -214,11 +214,13 @@ Last verified: **2026-12-22** (local H2 profile, Windows, JDK 21.0.13, Maven 3.9
 
 | Check | Result |
 |---|---|
-| `ig2-ai/backend/mvnw.cmd verify` | 11 tests, 1 skipped (Docker-gated Postgres smoke test) |
+| `ig2-ai/backend/mvnw.cmd verify` | 15 tests, 1 skipped (Docker-gated Postgres smoke test) |
 | `ig2-ai/web/npm run build` | TypeScript + Vite build clean |
 | End-to-end API test | register → quote → confirm → pay → activate → claim → policy `CLAIMED` |
 | Flow-parity tests | quote edit before/after policy; installment payments, balance cap, fully-paid cap; single claim + Maturity eligibility |
-| Ownership regression | a second user gets 404 on another user's quote |
+| Validation & error tests | field validation, malformed/invalid-UUID bodies, 404 unknown route, 405 wrong method, auth/duplicate registration, payment minimum/duplicate reference/claim eligibility |
+| Ownership regression | a second user gets 404 on another user's quote/policy/payments/claims |
+| Live API smoke (8081) | valid UUID error → `400 MALFORMED_REQUEST`; unknown path → `404 NOT_FOUND`; wrong method → `405 METHOD_NOT_ALLOWED`; demo login OK with seeded draft |
 | IDE-equivalent run | `mvn spring-boot:run` with the `local` profile: starts, health 200, `demo` login OK |
 | Local jar run | `java -jar … --spring.profiles.active=local --server.port=8081`: health 200, SPA + API reachable |
 

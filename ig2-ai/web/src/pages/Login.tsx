@@ -16,7 +16,7 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      await login(username, password);
+      await login(username.trim(), password);
       navigate("/quotes");
     } catch (err) {
       setError(errorMessage(err));
