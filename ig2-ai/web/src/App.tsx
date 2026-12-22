@@ -209,8 +209,9 @@ export default function App() {
               </Protected>
             }
           />
+          <Route path="/claims/success" element={<Navigate to="/policies" replace />} />
           <Route
-            path="/claims/success"
+            path="/claims/success/:policyId"
             element={
               <Protected role="CUSTOMER">
                 <ClaimSuccess />

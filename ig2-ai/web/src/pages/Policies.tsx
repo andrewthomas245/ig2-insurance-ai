@@ -256,7 +256,7 @@ function PolicyCard({
           onDone={() => {
             setAction(null);
             onChanged();
-            navigate("/claims/success");
+            navigate(`/claims/success/${policy.id}`);
           }}
         />
       )}

@@ -1,10 +1,43 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { api } from "../api/client";
 
 export default function ClaimSuccess() {
+  const { policyId } = useParams<{ policyId: string }>();
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+
+  const policy = useQuery({
+    queryKey: ["policy", policyId],
+    queryFn: () => api.policy(policyId as string),
+    enabled: Boolean(policyId),
+    retry: false
+  });
+
+  if (!policyId) {
+    return <Navigate to="/policies" replace />;
+  }
+
+  if (policy.isPending || policy.isFetching) {
+    return (
+      <div className="container page">
+        <p className="muted">Verifying claim confirmation…</p>
+      </div>
+    );
+  }
+
+  const confirmed =
+    !policy.isError &&
+    policy.data !== undefined &&
+    policy.data.status === "CLAIMED" &&
+    policy.data.claims.length > 0;
+
+  if (!confirmed) {
+    return <Navigate to="/policies" replace />;
+  }
 
   return (
     <article className="static-page claim-success-page" aria-labelledby="claim-success-title">

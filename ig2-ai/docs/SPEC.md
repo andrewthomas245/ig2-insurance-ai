@@ -335,7 +335,7 @@ Routes (client-side, `BrowserRouter`):
 | `/quotes/new` | Multi-section quote form (product, insured, address, 1–3 beneficiaries with relationship dropdown and "+ Add beneficiary", capped at 3) | `CUSTOMER` only |
 | `/quotes/:id/edit` | Same form pre-filled for a draft quote; premium recalculated on save | `CUSTOMER` only |
 | `/policies` | My policies: record installment/bank payment, submit claim (type dropdown), view status; Pending cards show yearly premium not yet fully paid; annual/auto activation reflected live | `CUSTOMER` only |
-| `/claims/success` | Claim success page shown after a claim is submitted; **Go To My Policies** returns to `/policies` | `CUSTOMER` only |
+| `/claims/success/:policyId` | Claim confirmation shown only when the server confirms the signed-in customer owns a `CLAIMED` policy with a submitted claim; otherwise redirects to `/policies` (and `/claims/success` also redirects to `/policies`) | `CUSTOMER` only (unauthenticated redirects to `/login`) |
 | `*` | Redirect to `/` | Public |
 
 - Login redirects `ADMIN` to `/admin` and `CUSTOMER` to `/quotes`; the nav bar is role-aware
@@ -362,8 +362,14 @@ Routes (client-side, `BrowserRouter`):
   is paid in full), admin activation, quote deletion confirmation and
   deletion confirmation. Clicking **Submit claim** on an Active policy before the yearly
   premium is fully paid opens a modal explaining that the policy is not claimable yet.
-- A successful claim submission navigates the customer to `/claims/success`, which shows the
-  archived success message, checkmark image and **Go To My Policies** button.
+- A successful claim submission navigates the customer to `/claims/success/:policyId`, which
+  shows the archived success message, checkmark image and **Go To My Policies** button. The
+  page is not reachable by URL alone: it loads the policy from
+  `GET /api/policies/{id}` and renders only when the server confirms the signed-in customer
+  owns that policy, its status is `CLAIMED`, and a claim record exists. Missing IDs, unknown or
+  unowned policies, and policies without a claim redirect to `/policies`, so refreshing a real
+  confirmation still works while a guessed or fabricated success URL does not. The route is
+  also protected: signed-out visitors go to `/login` and admins go to `/admin`.
 - The SPA never computes premiums itself; the server is authoritative.
 - Customer-facing guidance explains what each step does and what happens next: form fields show
   required markers, valid ranges and helper text; quote rows label the first payment method
