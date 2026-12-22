@@ -47,10 +47,10 @@ Rules:
 
 | Aggregate | Key fields | Invariants |
 |---|---|---|
-| `AppUser` | username, email, passwordHash, role | unique username/email; BCrypt hash |
+| `AppUser` | username, email, passwordHash, role | unique username/email; BCrypt hash; `CUSTOMER` or `ADMIN` |
 | `Quote` | insured details, embedded `Address`, ordered 1–3 `Beneficiary` collection, sum insured, term, frequency, premium snapshot, status | 1–3 beneficiaries; premium snapshot recalculated on draft edit, immutable once policy issued; edit/delete only while `DRAFT` |
-| `Policy` | quote (1-1), policyNumber, status, effective/end date, annual premium | one policy per quote; `PENDING → ACTIVE` only when total paid ≥ annual premium; `ACTIVE → CLAIMED` on claim submission |
-| `Payment` | policy (N-1), amount, method, status, reference, paidAt | unique reference; amount ≥ min(10,000, remaining) and ≤ remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim/fully paid |
+| `Policy` | quote (1-1), policyNumber, status, effective/end date, annual premium | one policy per quote; `PENDING → ACTIVE` only via admin approval (sets dates); `ACTIVE → CLAIMED` on claim submission; payments never change status |
+| `Payment` | policy (N-1), amount, method, status, reference, paidAt | unique reference; amount ≥ min(10,000, remaining) and ≤ remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim/fully paid; does not activate policy |
 | `Claim` | policy (N-1 unique), status, reason, signatureKey, review fields | one claim per policy; only `ACTIVE` policies; `Maturity` only when total premium fully paid; claim sets policy `CLAIMED` |
 | `PremiumRate` | product, term, age band, annual rate | unique band; `ageMin ≤ ageMax` |
 
@@ -67,16 +67,24 @@ aggregate.
 | `double`, `java.util.Date` | `BigDecimal`, `java.time` | Financial correctness |
 | `@SQLDelete` + `@Where` on some entities only | `deleted_at` + `@SQLRestriction` on `Quote` | Consistent soft delete |
 | Claim 1-1 policy, auto-approved | Single claim per policy (`ux_claim_policy`), claim type dropdown, policy becomes `CLAIMED`; review workflow deferred | Mirrors archived claim close-out with explicit status |
+| Single customer login, automatic `Pending → Active` on full annual payment | `CUSTOMER` / `ADMIN` roles (`ROLE_*` JWT authorities, URL rules, `@PreAuthorize`), admin portal `/admin`, `PENDING → ACTIVE` only via `POST /api/admin/policies/{id}/approve`; payments stay ledger entries | Explicit staff approval and least-privilege access |
 | `ddl-auto=update` | Flyway `V1`, `V2` + `ddl-auto=validate` | Reproducible schema |
 
 ## 4. API and security
 
-- **Auth**: stateless HS256 JWT issued by `/api/auth/login|register`
-  (`spring-security-oauth2-resource-server`). No server session, so CSRF is not applicable
-  to the API.
-- **Ownership**: every authenticated query is scoped by `user_id`
+- **Auth / RBAC**: stateless HS256 JWT issued by `/api/auth/login|register`
+  (`spring-security-oauth2-resource-server`). The `role` claim maps to `ROLE_CUSTOMER` /
+  `ROLE_ADMIN` authorities. `/api/admin/**` requires `ADMIN` (plus
+  `@PreAuthorize("hasRole('ADMIN')")`), `/api/quotes/**` and `/api/policies/**` require
+  `CUSTOMER`, `/api/auth/me` accepts either role. Registration always creates `CUSTOMER`
+  (URL rules and `CUSTOMER` account seeding: `demo / demo1234`, `admin / admin1234` local;
+  non-local admin bootstrapped from `APP_ADMIN_*`). No server session, so CSRF is not
+  applicable to the API. 401/403 are returned as `application/problem+json` with
+  `UNAUTHORIZED` / `FORBIDDEN` codes.
+- **Ownership**: every authenticated customer query is scoped by `user_id`
   (`findByIdAndUserId`, `findByIdAndQuoteUserId`). This is the fix for the legacy IDOR
-  where any logged-in user could fetch another user's quote by id.
+  where any logged-in user could fetch another user's quote by id. Admin endpoints are
+  explicit read/approve operations on all policies.
 - **Errors**: RFC 7807 `ProblemDetail` with a stable `code` (`NO_RATE_FOR_BAND`,
   `QUOTE_NOT_DRAFT`, `DUPLICATE_REFERENCE`, …).
 - **CORS**: explicit origin list (`APP_CORS_ORIGINS`), no credentials.
@@ -98,8 +106,9 @@ Indexes: `quote(user_id) where deleted_at is null`, `payment(policy_id)`,
 hybrid search.
 
 The `local` profile replaces Postgres with an H2 file database (`ddl-auto=update`, Flyway
-off) and seeds the same premium rates plus a demo account. CI's Testcontainers smoke test
-keeps the Flyway/Postgres path honest, so H2 is only a development convenience.
+off) and seeds the same premium rates plus demo customer and admin accounts. CI's
+Testcontainers smoke test keeps the Flyway/Postgres path honest, so H2 is only a development
+convenience.
 
 ## 6. Local, CI, deploy
 

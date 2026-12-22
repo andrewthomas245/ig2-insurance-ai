@@ -28,6 +28,12 @@ spec:
               value: ${APP_JWT_SECRET}
             - name: APP_CORS_ORIGINS
               value: ${APP_CORS_ORIGINS}
+            - name: APP_ADMIN_USERNAME
+              value: ${APP_ADMIN_USERNAME}
+            - name: APP_ADMIN_EMAIL
+              value: ${APP_ADMIN_EMAIL}
+            - name: APP_ADMIN_PASSWORD
+              value: ${APP_ADMIN_PASSWORD}
             - name: SPRING_PROFILES_ACTIVE
               value: prod
           resources:

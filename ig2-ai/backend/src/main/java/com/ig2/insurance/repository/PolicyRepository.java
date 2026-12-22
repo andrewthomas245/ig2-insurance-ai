@@ -11,6 +11,8 @@ public interface PolicyRepository extends JpaRepository<Policy, UUID> {
 
     List<Policy> findAllByQuoteUserIdOrderByCreatedAtDesc(UUID userId);
 
+    List<Policy> findAllByOrderByCreatedAtDesc();
+
     Optional<Policy> findByIdAndQuoteUserId(UUID id, UUID userId);
 
     Optional<Policy> findByQuoteId(UUID quoteId);

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
+import type { Role } from "./api/types";
+import Admin from "./pages/Admin";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import NewQuote from "./pages/NewQuote";
@@ -8,7 +10,7 @@ import Policies from "./pages/Policies";
 import Quotes from "./pages/Quotes";
 import Register from "./pages/Register";
 
-function Protected({ children }: { children: ReactNode }) {
+function Protected({ children, role }: { children: ReactNode; role: Role }) {
   const { user, ready } = useAuth();
   if (!ready) {
     return (
@@ -19,6 +21,9 @@ function Protected({ children }: { children: ReactNode }) {
   }
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+  if (user.role !== role) {
+    return <Navigate to={user.role === "ADMIN" ? "/admin" : "/quotes"} replace />;
   }
   return <>{children}</>;
 }
@@ -37,13 +42,21 @@ function NavBar() {
           <NavLink to="/" end>
             Home
           </NavLink>
-          {user && <NavLink to="/quotes">Quotes</NavLink>}
-          {user && <NavLink to="/policies">Policies</NavLink>}
+          {user?.role === "CUSTOMER" && (
+            <>
+              <NavLink to="/quotes">Quotes</NavLink>
+              <NavLink to="/policies">Policies</NavLink>
+            </>
+          )}
+          {user?.role === "ADMIN" && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <div className="nav-user">
           {user ? (
             <>
-              <span className="muted">{user.username}</span>
+              <span className="muted">
+                {user.username}
+                {user.role === "ADMIN" ? " · Admin" : ""}
+              </span>
               <button
                 className="btn btn-ghost"
                 type="button"
@@ -81,9 +94,17 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route
+            path="/admin"
+            element={
+              <Protected role="ADMIN">
+                <Admin />
+              </Protected>
+            }
+          />
+          <Route
             path="/quotes"
             element={
-              <Protected>
+              <Protected role="CUSTOMER">
                 <Quotes />
               </Protected>
             }
@@ -91,7 +112,7 @@ export default function App() {
           <Route
             path="/quotes/new"
             element={
-              <Protected>
+              <Protected role="CUSTOMER">
                 <NewQuote />
               </Protected>
             }
@@ -99,7 +120,7 @@ export default function App() {
           <Route
             path="/quotes/:id/edit"
             element={
-              <Protected>
+              <Protected role="CUSTOMER">
                 <NewQuote />
               </Protected>
             }
@@ -107,7 +128,7 @@ export default function App() {
           <Route
             path="/policies"
             element={
-              <Protected>
+              <Protected role="CUSTOMER">
                 <Policies />
               </Protected>
             }

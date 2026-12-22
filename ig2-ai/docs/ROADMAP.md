@@ -10,18 +10,19 @@ Status legend: ✅ done · 🔄 in progress · ⏳ planned
 - [x] Deterministic `PremiumCalculator` with unit tests
 - [x] JWT register/login/me
 - [x] Quote create/edit/list/get/delete/confirm with ownership checks and 1–3 beneficiaries
-- [x] Policy list/detail, installment payment ledger (KBZ/AYA/CB/AGD, caps), activation on full annual premium
+- [x] Policy list/detail, installment payment ledger (KBZ/AYA/CB/AGD, caps), admin approval (`PENDING → ACTIVE`)
+- [x] `CUSTOMER` / `ADMIN` roles, Spring Security role rules, admin portal to approve pending policies
 - [x] Single claim per policy (Death / Permanently Disabled / Maturity); policy becomes `CLAIMED`
-- [x] React 19 SPA: calculator, auth, quotes, new quote, policies
+- [x] React 19 SPA: calculator, auth, quotes, new quote, policies, admin portal
 - [x] Dockerfile, Cloud Run manifest, GH Actions CI/deploy, Dependabot
 - [x] Testcontainers smoke test (Flyway + Hibernate validate)
-- [x] End-to-end integration test: register → quote → confirm → pay → activate → claim
-- [x] Ownership regression test (cross-user access returns 404)
-- [x] H2 `local` profile for no-Docker development (seeded rates + `demo` account)
+- [x] End-to-end integration test: register → quote → confirm → admin approve → pay → claim
+- [x] Ownership regression test (cross-user access returns 404) and role/RBAC tests (403/401)
+- [x] H2 `local` profile for no-Docker development (seeded rates + `demo` customer + `admin`)
 - [x] IntelliJ/Eclipse run instructions, devtools hot reload, `web/.env.local`
 
 **Acceptance:** `mvnw verify` green; SPA builds; a user can register → quote → confirm →
-pay → activate → claim against Postgres, Neon, or the H2 `local` profile.
+admin approves → pay → claim against Postgres, Neon, or the H2 `local` profile.
 
 ## Phase 2 — AI tools + RAG ⏳
 

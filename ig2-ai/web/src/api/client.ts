@@ -1,4 +1,5 @@
 import type {
+  AdminPolicySummary,
   AuthResponse,
   ClaimDto,
   CreateQuoteInput,
@@ -138,5 +139,10 @@ export const api = {
     request<ClaimDto>(`/api/policies/${id}/claims`, {
       method: "POST",
       body: JSON.stringify(input)
-    })
+    }),
+
+  adminPolicies: () => request<AdminPolicySummary[]>("/api/admin/policies"),
+
+  approvePolicy: (id: string) =>
+    request<AdminPolicySummary>(`/api/admin/policies/${id}/approve`, { method: "POST" })
 };

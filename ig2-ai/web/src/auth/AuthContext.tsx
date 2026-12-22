@@ -12,8 +12,8 @@ import type { User } from "../api/types";
 interface AuthValue {
   user: User | null;
   ready: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  register: (username: string, email: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<User>;
+  register: (username: string, email: string, password: string) => Promise<User>;
   logout: () => void;
 }
 
@@ -59,11 +59,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const response = await api.login({ username, password });
         setToken(response.token);
         setUser(response.user);
+        return response.user;
       },
       register: async (username, email, password) => {
         const response = await api.register({ username, email, password });
         setToken(response.token);
         setUser(response.user);
+        return response.user;
       },
       logout: () => {
         setToken(null);

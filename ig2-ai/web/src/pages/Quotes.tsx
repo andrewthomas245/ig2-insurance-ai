@@ -15,7 +15,7 @@ export default function Quotes() {
     mutationFn: (id: string) => api.confirmQuote(id),
     onSuccess: (policy) => {
       setError(null);
-      setNotice(`Policy ${policy.policyNumber} issued (${titleCase(policy.status)}).`);
+      setNotice(`Policy ${policy.policyNumber} issued (${titleCase(policy.status)}) — awaiting administrator approval.`);
       void queryClient.invalidateQueries({ queryKey: ["quotes"] });
       void queryClient.invalidateQueries({ queryKey: ["policies"] });
     },
@@ -37,7 +37,10 @@ export default function Quotes() {
       <div className="page-head">
         <div>
           <h1>Quotes</h1>
-          <p className="muted">Draft a quote, confirm it, and a pending policy is issued.</p>
+          <p className="muted">
+            Draft a quote and confirm it to issue a pending policy, then an administrator approves
+            it to activate cover.
+          </p>
         </div>
         <Link className="btn btn-primary" to="/quotes/new">
           New quote

@@ -29,6 +29,11 @@ app:
     ttl: ${APP_JWT_TTL:PT12H}
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173}
+  admin:
+    # Optional bootstrap ADMIN account for non-local environments (blank = disabled).
+    username: ${APP_ADMIN_USERNAME:}
+    email: ${APP_ADMIN_EMAIL:}
+    password: ${APP_ADMIN_PASSWORD:}
 
 springdoc:
   swagger-ui:

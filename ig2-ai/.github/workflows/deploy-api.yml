@@ -49,6 +49,10 @@ jobs:
 
       - name: Deploy to Cloud Run
         run: |
+          extra_env=""
+          if [ -n "${{ secrets.APP_ADMIN_USERNAME }}" ]; then
+            extra_env=",APP_ADMIN_USERNAME=${{ secrets.APP_ADMIN_USERNAME }},APP_ADMIN_EMAIL=${{ secrets.APP_ADMIN_EMAIL }},APP_ADMIN_PASSWORD=${{ secrets.APP_ADMIN_PASSWORD }}"
+          fi
           gcloud run deploy ig2-ai \
             --image "${{ steps.image.outputs.ref }}" \
             --region "${GCP_REGION:-us-central1}" \
@@ -57,6 +61,6 @@ jobs:
             --max-instances 1 \
             --cpu 1 \
             --memory 1Gi \
-            --set-env-vars "DATABASE_URL=${{ secrets.DATABASE_URL }},DATABASE_USER=${{ secrets.DATABASE_USER }},DATABASE_PASSWORD=${{ secrets.DATABASE_PASSWORD }},APP_JWT_SECRET=${{ secrets.APP_JWT_SECRET }},APP_CORS_ORIGINS=${{ secrets.APP_CORS_ORIGINS }},SPRING_PROFILES_ACTIVE=prod"
+            --set-env-vars "DATABASE_URL=${{ secrets.DATABASE_URL }},DATABASE_USER=${{ secrets.DATABASE_USER }},DATABASE_PASSWORD=${{ secrets.DATABASE_PASSWORD }},APP_JWT_SECRET=${{ secrets.APP_JWT_SECRET }},APP_CORS_ORIGINS=${{ secrets.APP_CORS_ORIGINS }},SPRING_PROFILES_ACTIVE=prod${extra_env}"
         env:
           GCP_REGION: us-central1

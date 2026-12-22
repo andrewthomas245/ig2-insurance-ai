@@ -28,7 +28,10 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.datasource.password=",
                 "spring.jpa.hibernate.ddl-auto=create-drop",
                 "spring.flyway.enabled=false",
-                "app.jwt.secret=test-only-secret-0123456789abcdef0123456789"
+                "app.jwt.secret=test-only-secret-0123456789abcdef0123456789",
+                "app.admin.username=testadmin",
+                "app.admin.email=testadmin@example.com",
+                "app.admin.password=AdminPass123"
         }
 )
 class ApiIntegrationTest {
@@ -123,6 +126,19 @@ class ApiIntegrationTest {
                 """.formatted(UUID.randomUUID()), token);
         assertThat(payment.statusCode()).isEqualTo(201);
 
+        // Paying the annual premium no longer activates the policy; admin approval does.
+        HttpResponse<String> pending = send("GET", "/api/policies/" + policyId, null, token);
+        assertThat(pending.statusCode()).isEqualTo(200);
+        assertThat(pending.body()).contains("\"policyNumber\":\"%s\"".formatted(policyNumber));
+        assertThat(pending.body()).contains("\"status\":\"PENDING\"");
+        assertThat(pending.body()).contains("4320000");
+
+        String admin = adminToken();
+        HttpResponse<String> approved = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
+        assertThat(approved.statusCode()).isEqualTo(200);
+        assertThat(approved.body()).contains("\"status\":\"ACTIVE\"");
+        assertThat(approved.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
+
         HttpResponse<String> active = send("GET", "/api/policies/" + policyId, null, token);
         assertThat(active.statusCode()).isEqualTo(200);
         assertThat(active.body()).contains("\"policyNumber\":\"%s\"".formatted(policyNumber));
@@ -199,13 +215,23 @@ class ApiIntegrationTest {
         assertThat(afterFirst.body()).contains("\"status\":\"PENDING\"");
         assertThat(afterFirst.body()).contains("\"totalPaid\":1000000.00");
 
-        // Reaching a full annual premium activates it for one term.
+        // Paying the full annual premium keeps the policy PENDING until admin approval.
         HttpResponse<String> second = pay(policyId, "3320000.00", "AYA", token);
         assertThat(second.statusCode()).isEqualTo(201);
+        HttpResponse<String> stillPending = send("GET", "/api/policies/" + policyId, null, token);
+        assertThat(stillPending.body()).contains("\"status\":\"PENDING\"");
+        assertThat(stillPending.body()).contains("\"totalPaid\":4320000.00");
+
+        String admin = adminToken();
+        HttpResponse<String> approved = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
+        assertThat(approved.statusCode()).isEqualTo(200);
+        assertThat(approved.body()).contains("\"status\":\"ACTIVE\"");
+
         HttpResponse<String> active = send("GET", "/api/policies/" + policyId, null, token);
         assertThat(active.body()).contains("\"status\":\"ACTIVE\"");
         assertThat(active.body()).contains("\"totalPaid\":4320000.00");
 
+        // Further payments are allowed while ACTIVE.
         HttpResponse<String> third = pay(policyId, "10000.00", "CB", token);
         assertThat(third.statusCode()).isEqualTo(201);
 
@@ -312,8 +338,90 @@ class ApiIntegrationTest {
         assertThat(wrongPassword.statusCode()).isEqualTo(401);
         assertThat(wrongPassword.body()).contains("UNAUTHORIZED");
 
-        assertThat(send("GET", "/api/quotes", null, null).statusCode()).isEqualTo(401);
+        HttpResponse<String> anonymous = send("GET", "/api/quotes", null, null);
+        assertThat(anonymous.statusCode()).isEqualTo(401);
+        assertThat(anonymous.body()).contains("UNAUTHORIZED");
         assertThat(send("GET", "/api/quotes", null, "not-a-jwt").statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void adminApprovalFlowAndRoleBasedAccess() throws Exception {
+        HttpResponse<String> anonymousAdmin = send("GET", "/api/admin/policies", null, null);
+        assertThat(anonymousAdmin.statusCode()).isEqualTo(401);
+        assertThat(anonymousAdmin.body()).contains("UNAUTHORIZED");
+        assertThat(send("GET", "/api/admin/policies", null, "not-a-jwt").statusCode()).isEqualTo(401);
+
+        // Registration always creates CUSTOMER, even if a role is injected in the body.
+        String username = "role" + UUID.randomUUID().toString().substring(0, 8);
+        String email = username + "@example.com";
+        HttpResponse<String> registered = send("POST", "/api/auth/register", """
+                {"username":"%s","email":"%s","password":"Passw0rd123","role":"ADMIN"}
+                """.formatted(username, email), null);
+        assertThat(registered.statusCode()).isEqualTo(201);
+        assertThat(registered.body()).contains("\"role\":\"CUSTOMER\"");
+        String customer = jsonString(registered.body(), "token");
+
+        HttpResponse<String> forbiddenList = send("GET", "/api/admin/policies", null, customer);
+        assertThat(forbiddenList.statusCode()).isEqualTo(403);
+        assertThat(forbiddenList.body()).contains("FORBIDDEN");
+        HttpResponse<String> forbiddenApprove = send("POST",
+                "/api/admin/policies/" + UUID.randomUUID() + "/approve", null, customer);
+        assertThat(forbiddenApprove.statusCode()).isEqualTo(403);
+        assertThat(forbiddenApprove.body()).contains("FORBIDDEN");
+
+        String admin = adminToken();
+        HttpResponse<String> adminMe = send("GET", "/api/auth/me", null, admin);
+        assertThat(adminMe.statusCode()).isEqualTo(200);
+        assertThat(adminMe.body()).contains("\"role\":\"ADMIN\"");
+
+        // ADMIN cannot use customer-only endpoints.
+        HttpResponse<String> adminQuotes = send("GET", "/api/quotes", null, admin);
+        assertThat(adminQuotes.statusCode()).isEqualTo(403);
+        assertThat(adminQuotes.body()).contains("FORBIDDEN");
+
+        HttpResponse<String> badId = send("POST", "/api/admin/policies/not-a-uuid/approve", null, admin);
+        assertThat(badId.statusCode()).isEqualTo(400);
+        assertThat(badId.body()).contains("MALFORMED_REQUEST");
+        HttpResponse<String> unknown = send("POST", "/api/admin/policies/" + UUID.randomUUID() + "/approve", null, admin);
+        assertThat(unknown.statusCode()).isEqualTo(404);
+        assertThat(unknown.body()).contains("NOT_FOUND");
+
+        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, customer);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String quoteId = jsonString(created.body(), "id");
+        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, customer);
+        assertThat(policy.statusCode()).isEqualTo(201);
+        assertThat(policy.body()).contains("\"status\":\"PENDING\"");
+        String policyId = jsonString(policy.body(), "id");
+        String policyNumber = jsonString(policy.body(), "policyNumber");
+
+        HttpResponse<String> adminList = send("GET", "/api/admin/policies", null, admin);
+        assertThat(adminList.statusCode()).isEqualTo(200);
+        assertThat(adminList.body()).contains(policyNumber);
+        assertThat(adminList.body()).contains("\"ownerUsername\":\"%s\"".formatted(username));
+        assertThat(adminList.body()).contains("\"ownerEmail\":\"%s\"".formatted(email));
+
+        HttpResponse<String> approved = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
+        assertThat(approved.statusCode()).isEqualTo(200);
+        assertThat(approved.body()).contains(policyNumber, "\"status\":\"ACTIVE\"");
+        assertThat(approved.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
+
+        HttpResponse<String> secondApprove = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
+        assertThat(secondApprove.statusCode()).isEqualTo(422);
+        assertThat(secondApprove.body()).contains("POLICY_NOT_PENDING");
+
+        HttpResponse<String> customerDetail = send("GET", "/api/policies/" + policyId, null, customer);
+        assertThat(customerDetail.statusCode()).isEqualTo(200);
+        assertThat(customerDetail.body()).contains("\"status\":\"ACTIVE\"");
+    }
+
+    private String adminToken() throws Exception {
+        HttpResponse<String> response = send("POST", "/api/auth/login", """
+                {"username":"testadmin","password":"AdminPass123"}
+                """, null);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("\"role\":\"ADMIN\"");
+        return jsonString(response.body(), "token");
     }
 
     @Test

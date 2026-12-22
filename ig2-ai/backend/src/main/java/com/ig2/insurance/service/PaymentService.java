@@ -13,8 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.UUID;
 
 @Service
@@ -70,15 +68,8 @@ public class PaymentService {
         payment.setPaidAt(Instant.now());
         payments.save(payment);
 
-        BigDecimal totalPaid = alreadyPaid.add(request.amount());
-        if (policy.getStatus() == PolicyStatus.PENDING
-                && totalPaid.compareTo(policy.getAnnualPremium()) >= 0) {
-            LocalDate start = LocalDate.now(ZoneOffset.UTC);
-            policy.setStatus(PolicyStatus.ACTIVE);
-            policy.setEffectiveDate(start);
-            policy.setEndDate(start.plusYears(policy.getQuote().getTermYears()));
-        }
-
+        // Activation is an explicit admin decision (POST /api/admin/policies/{id}/approve).
+        // Recording payments does not change the policy status.
         return PolicyService.toPayment(payment);
     }
 }

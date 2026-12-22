@@ -4,16 +4,17 @@ A full-stack insurance application for the **IG2 short-term endowment life** pro
 **Spring Boot 4.2 REST API** (Java 21) + **React 19 SPA**.
 
 It covers the complete policy lifecycle — premium calculation, quote creation and
-confirmation, policy issuance, premium payments with automatic activation, and claim
-submission — on a deterministic rate-table pricing engine with JWT authentication and
-owner-scoped data access. The codebase is structured as a foundation for the AI showcase
-(Spring AI tools, cited RAG, MCP server, evals) planned in Phases 2–5.
+confirmation, policy issuance, admin approval and activation, premium payments, and claim
+submission — on a deterministic rate-table pricing engine with JWT authentication,
+role-based access (`CUSTOMER` / `ADMIN`) and owner-scoped data access. The codebase is
+structured as a foundation for the AI showcase (Spring AI tools, cited RAG, MCP server,
+evals) planned in Phases 2–5.
 
-**Status: Phase 1 complete — core domain, auth, quote → policy → payment → claim.**
+**Status: Phase 1 complete — core domain, auth, quote → pending policy → admin approval → payment → claim.**
 
 | Phase | Scope | State |
 |---|---|---|
-| 1 | Domain, rate-table premium engine, JWT auth, quote/policy/payment/claim API, React SPA | ✅ done |
+| 1 | Domain, rate-table premium engine, JWT auth with roles, quote/policy/payment/claim API, admin portal, React SPA | ✅ done |
 | 2 | AI tools + RAG over product docs (citations), pgvector | ⏳ |
 | 3 | MCP server (stdio + streamable HTTP) | ⏳ |
 | 4 | Claim document intake (R2 + extraction) | ⏳ |
@@ -55,7 +56,7 @@ don't have Postgres. Commands below run from the repository root.
 This project runs on **8081** locally because 8080 is often occupied by another app.
 
 ```powershell
-# 1. API (H2 file at ig2-ai/backend/.data, seeded rates + demo user)
+# 1. API (H2 file at ig2-ai/backend/.data, seeded rates + demo customer + admin)
 cd ig2-ai\backend
 .\mvnw.cmd -DskipTests package
 java -jar target\ig2-insurance-ai-0.1.0-SNAPSHOT.jar --spring.profiles.active=local --server.port=8081
@@ -72,10 +73,12 @@ Or run `InsuranceApplication` from IntelliJ/Eclipse with the `local` profile (se
 
 - App: **http://localhost:5173** (or http://127.0.0.1:5173)
 - API: **http://localhost:8081** · Swagger: http://localhost:8081/swagger-ui.html
-- Demo account: **demo / demo1234**
+- Demo customer account: **demo / demo1234**
+- Admin portal account: **admin / admin1234** (sign in → lands on `/admin`)
 - Data is stored in `ig2-ai/backend/.data/` (delete that folder while the app is stopped to reset).
-- Flyway is disabled in this profile; the app seeds the same `premium_rate` rows and demo
-  user. Production still uses Postgres + Flyway; H2 is only used when `local` is active.
+- Flyway is disabled in this profile; the app seeds the same `premium_rate` rows plus the
+  demo customer and admin accounts when missing. Production still uses Postgres + Flyway;
+  H2 is only used when `local` is active.
 - `ig2-ai/web/.env.local` (git-ignored) can hold `VITE_API_BASE=http://localhost:8081` for
   local dev; otherwise set the variable in the shell as shown above. Without
   `VITE_API_BASE`, the Vite dev proxy targets port 8080.
@@ -101,26 +104,33 @@ Override with `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `APP_JWT_SEC
 (32+ chars). On a fresh clone the Vite dev proxy targets `http://localhost:8080`, matching
 this mode.
 
-Register a user in the UI, then create a quote and confirm it.
+Register a customer in the UI, create a quote and confirm it to issue a `PENDING` policy.
+An admin must approve it to move it to `ACTIVE`; set `APP_ADMIN_USERNAME`,
+`APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` to bootstrap the first admin in non-local
+environments (or sign in with `admin / admin1234` in the seeded local H2 profile).
 
 ## API
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/register` | public | create account, returns JWT |
-| POST | `/api/auth/login` | public | login, returns JWT |
+| POST | `/api/auth/register` | public | create `CUSTOMER` account, returns JWT |
+| POST | `/api/auth/login` | public | login (customer or admin), returns JWT |
 | GET | `/api/auth/me` | JWT | current user |
 | GET | `/api/products` | public | product metadata |
 | POST | `/api/products/premium` | public | premium calculator |
-| GET/POST | `/api/quotes` | JWT | list / create draft quote |
-| GET/PUT/DELETE | `/api/quotes/{id}` | JWT | detail / edit draft / soft-delete draft |
-| POST | `/api/quotes/{id}/confirm` | JWT | issue a `PENDING` policy |
-| GET | `/api/policies` | JWT | list policies (with total paid) |
-| GET | `/api/policies/{id}` | JWT | policy detail + payments + claims |
-| POST/GET | `/api/policies/{id}/payments` | JWT | record / list premium payments |
-| POST/GET | `/api/policies/{id}/claims` | JWT | submit the single claim (closes policy) / list |
+| GET/POST | `/api/quotes` | JWT · CUSTOMER | list / create draft quote |
+| GET/PUT/DELETE | `/api/quotes/{id}` | JWT · CUSTOMER | detail / edit draft / soft-delete draft |
+| POST | `/api/quotes/{id}/confirm` | JWT · CUSTOMER | issue a `PENDING` policy |
+| GET | `/api/policies` | JWT · CUSTOMER | list policies (with total paid) |
+| GET | `/api/policies/{id}` | JWT · CUSTOMER | policy detail + payments + claims |
+| POST/GET | `/api/policies/{id}/payments` | JWT · CUSTOMER | record / list premium payments (does not change status) |
+| POST/GET | `/api/policies/{id}/claims` | JWT · CUSTOMER | submit the single claim (closes policy) / list |
+| GET | `/api/admin/policies` | JWT · ADMIN | list all policies (pending first) with customer details |
+| POST | `/api/admin/policies/{id}/approve` | JWT · ADMIN | approve a `PENDING` policy → `ACTIVE` |
 
 All money is `BigDecimal`; the LLM (Phase 2) never computes premiums — it calls `POST /api/products/premium`.
+Customer endpoints require `CUSTOMER`; `/api/admin/**` requires `ADMIN`; mismatches return
+`403 FORBIDDEN`, missing/invalid tokens return `401 UNAUTHORIZED`.
 Full request/response shapes and error codes are in [`ig2-ai/docs/SPEC.md`](ig2-ai/docs/SPEC.md).
 
 ## Run from IntelliJ (normal development)
@@ -133,7 +143,8 @@ Full request/response shapes and error codes are in [`ig2-ai/docs/SPEC.md`](ig2-
      (this works for both "Application" and "Spring Boot" run configurations)
    - Optional: **Active profiles:** `local` (uses H2, no Docker)
 4. Run. The console prints `Started InsuranceApplication` (and
-   `Local demo account created: demo / demo1234` on a first run).
+   `Local demo account created: demo / demo1234` and
+   `Local admin account created: admin / admin1234` when those accounts are missing).
 5. Swagger check: http://localhost:8081/swagger-ui.html
 6. Frontend: open a terminal in `ig2-ai/web` and run `npm run dev`; the local
    `.env.local` already points the SPA at port 8081.
@@ -152,7 +163,7 @@ then set `SPRING_PROFILES_ACTIVE=local` (and optionally `--server.port=8081`) in
 | `Connection refused` to `localhost:5432` at startup | Default profile expects Postgres. Use the `local` profile (H2), or start `docker compose up -d db`. |
 | `Port 8080 was already in use` | Add `--server.port=8081`. Start Vite with `VITE_API_BASE=http://localhost:8081`. |
 | Browser CORS error | Add the SPA origin to `app.cors.allowed-origins` / `APP_CORS_ORIGINS` (`http://localhost:5173` and `http://127.0.0.1:5173` are set for `local`). |
-| Want a clean local database | Stop the app and delete `ig2-ai/backend/.data/`; rates and the demo user are reseeded on next start. |
+| Want a clean local database | Stop the app and delete `ig2-ai/backend/.data/`; rates, the demo customer and admin are reseeded on next start. |
 | `mvnw` not recognised on Windows | Use `ig2-ai\backend\mvnw.cmd`, or the globally installed `mvn`. |
 
 ## Deploy for $0 (Dec 2026)
@@ -183,6 +194,7 @@ gcloud run deploy ig2-ai \
   --memory 1Gi --cpu 1 \
   --min-instances 0 --max-instances 1 \
   --set-env-vars DATABASE_URL='jdbc:postgresql://...',DATABASE_USER='...',DATABASE_PASSWORD='...',APP_JWT_SECRET='...' \
+  --set-env-vars APP_ADMIN_USERNAME='admin',APP_ADMIN_EMAIL='admin@example.com',APP_ADMIN_PASSWORD='<strong-password>' \
   --set-env-vars APP_CORS_ORIGINS='https://your-pages-domain.pages.dev',SPRING_PROFILES_ACTIVE=prod
 ```
 
@@ -196,6 +208,10 @@ Or use `ig2-ai/infra/cloudrun.yaml` + `ig2-ai/backend/Dockerfile` and the workfl
 - Prefer Secret Manager over plain env vars for `DATABASE_PASSWORD` and `APP_JWT_SECRET`
   (`--update-secrets`); the env-var form is shown for brevity and breaks if a value has a comma.
 - Set `SPRING_PROFILES_ACTIVE=prod` (the manifest and workflow already do).
+- Optional first-admin bootstrap: add GitHub Actions secrets `APP_ADMIN_USERNAME`,
+  `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` (or add the `APP_ADMIN_*` env vars in Cloud Run).
+  Leave them unset to keep admin bootstrap disabled; local H2 already seeds `admin / admin1234`.
+  The admin is only created when the username does not exist and is hashed with BCrypt.
 
 **Guardrails:** create a $1 budget alert; keep `max-instances=1`; build images in GitHub
 Actions and push to GHCR (Cloud Build bills separately); keep static assets on Pages.
@@ -214,15 +230,17 @@ Last verified: **2026-12-22** (local H2 profile, Windows, JDK 21.0.13, Maven 3.9
 
 | Check | Result |
 |---|---|
-| `ig2-ai/backend/mvnw.cmd verify` | 15 tests, 1 skipped (Docker-gated Postgres smoke test) |
+| `ig2-ai/backend/mvnw.cmd verify` | 16 tests, 1 skipped (Docker-gated Postgres smoke test) |
 | `ig2-ai/web/npm run build` | TypeScript + Vite build clean |
-| End-to-end API test | register → quote → confirm → pay → activate → claim → policy `CLAIMED` |
-| Flow-parity tests | quote edit before/after policy; installment payments, balance cap, fully-paid cap; single claim + Maturity eligibility |
+| End-to-end API test | register → quote → confirm → `PENDING` → admin approve → `ACTIVE` → pay → claim → policy `CLAIMED` |
+| Flow-parity tests | quote edit before/after policy; payments allow installments, balance cap, fully-paid cap, but do not change status; single claim + Maturity eligibility |
 | Validation & error tests | field validation, malformed/invalid-UUID bodies, 404 unknown route, 405 wrong method, auth/duplicate registration, payment minimum/duplicate reference/claim eligibility |
+| Role-based access tests | `ADMIN` bootstrap + admin list/approve; customer gets `403 FORBIDDEN` on `/api/admin/**`; admin gets `403` on customer endpoints; missing/invalid JWT gets `401 UNAUTHORIZED`; role injection on register stays `CUSTOMER` |
 | Ownership regression | a second user gets 404 on another user's quote/policy/payments/claims |
-| Live API smoke (8081) | valid UUID error → `400 MALFORMED_REQUEST`; unknown path → `404 NOT_FOUND`; wrong method → `405 METHOD_NOT_ALLOWED`; demo login OK with seeded draft |
+| Live API smoke (8081) | 24/24 checks: `401 UNAUTHORIZED` JSON (+ `WWW-Authenticate: Bearer`) and `403 FORBIDDEN` role boundaries; quote → confirm `PENDING` → annual payment leaves it `PENDING` → admin sees owner and approves → `ACTIVE` with dates → Death claim → `CLAIMED`; second approve `422 POLICY_NOT_PENDING`, pending claim `422 POLICY_NOT_ACTIVE`, second claim `409 CLAIM_EXISTS`, payment after claim `422 POLICY_CLAIMED` |
+| Legacy local H2 upgrade | old `app_user.role` ENUM (`CUSTOMER` only) converted automatically to varchar on startup; `admin` seeded and login works |
 | IDE-equivalent run | `mvn spring-boot:run` with the `local` profile: starts, health 200, `demo` login OK |
-| Local jar run | `java -jar … --spring.profiles.active=local --server.port=8081`: health 200, SPA + API reachable |
+| Local jar run | `java -jar … --spring.profiles.active=local --server.port=8081`: health 200, `demo` and `admin` logins OK, Vite SPA on 5173 returns 200 |
 
 The Postgres/Flyway schema check runs in CI via Testcontainers (`ApplicationSmokeTest`).
 
@@ -237,7 +255,8 @@ known design issues:
 | `Quotes` entity, `if/else` premium ladder | `Quote` + `premium_rate` table + `PremiumCalculator` |
 | `Users`, BCrypt, `WebSecurityConfigurerAdapter`, CSRF off | `AppUser`, SecurityFilterChain, stateless JWT, CSRF N/A |
 | `Addresses`/`Benificiaries` 1-1 tables keyed by quote id | `@Embeddable` address + up to 3 beneficiaries in `quote_beneficiary` |
-| `Policies`, `Payments`, `Claims` | Same aggregates: `PENDING → ACTIVE → CLAIMED`, installment payments via KBZ/AYA/CB/AGD with caps, single claim per policy closes it |
+| `Policies`, `Payments`, `Claims` | Same aggregates: `PENDING → ACTIVE → CLAIMED` (admin approval activates), installment payments via KBZ/AYA/CB/AGD with caps, single claim per policy closes it |
+| Single customer role | `CUSTOMER` / `ADMIN` roles with method security, `/api/admin/**`, and a React admin portal to approve pending policies |
 | JSF `p:wizard` screens | Multi-step React forms |
 | `ddl-auto=update`, `double` money, `java.util.Date` | Flyway, `BigDecimal`, `java.time` |
 | IDOR-prone `fetchBy*` lookups | Every repository query scoped by `user_id` |

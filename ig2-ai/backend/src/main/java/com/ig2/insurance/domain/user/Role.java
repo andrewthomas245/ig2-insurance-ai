@@ -1,6 +1,10 @@
 package com.ig2.insurance.domain.user;
 
-/** The archived app had a single customer user type; no staff roles exist in Phase 1. */
+/**
+ * CUSTOMER owns quotes, policies, payments and claims.
+ * ADMIN reviews pending policies in the admin portal and approves them.
+ */
 public enum Role {
-    CUSTOMER
+    CUSTOMER,
+    ADMIN
 }

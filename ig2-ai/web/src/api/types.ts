@@ -6,11 +6,13 @@ export type PaymentMethod = "KBZ" | "AYA" | "CB" | "AGD";
 export type PaymentStatus = "RECORDED" | "REVERSED";
 export type ClaimStatus = "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "PAID";
 
+export type Role = "CUSTOMER" | "ADMIN";
+
 export interface User {
   id: string;
   username: string;
   email: string;
-  role: string;
+  role: Role;
 }
 
 export interface AuthResponse {
@@ -139,6 +141,12 @@ export interface PolicyDetail extends PolicySummary {
   quoteId: string;
   payments: PaymentDto[];
   claims: ClaimDto[];
+}
+
+export interface AdminPolicySummary extends PolicySummary {
+  quoteId: string;
+  ownerUsername: string;
+  ownerEmail: string;
 }
 
 export interface CreateQuoteInput {

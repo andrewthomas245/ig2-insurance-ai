@@ -563,6 +563,19 @@ tr:last-child td {
   gap: 0.4rem;
 }
 
+.filter-tabs {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.filter-tabs .btn-ghost {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
 @media (max-width: 900px) {
   .hero {
     grid-template-columns: 1fr;

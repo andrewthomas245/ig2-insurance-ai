@@ -21,7 +21,10 @@ export default function Policies() {
       <div className="page-head">
         <div>
           <h1>Policies</h1>
-          <p className="muted">Pending policies activate once a full annual premium is paid.</p>
+          <p className="muted">
+            A policy starts Pending and activates after an administrator approves it. Premiums can
+            be recorded before or after approval.
+          </p>
         </div>
         <Link className="btn btn-ghost" to="/quotes">
           View quotes
@@ -104,6 +107,9 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
         )}
         {policy.status === "CLAIMED" && (
           <span className="muted small">Policy claimed — closed to further payments.</span>
+        )}
+        {policy.status === "PENDING" && (
+          <span className="muted small">Pending — awaiting administrator approval.</span>
         )}
         {policy.status === "ACTIVE" && (
           <button

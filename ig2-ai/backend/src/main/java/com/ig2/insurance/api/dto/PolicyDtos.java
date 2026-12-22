@@ -100,4 +100,26 @@ public final class PolicyDtos {
             String decisionNote
     ) {
     }
+
+    /** Admin portal view: policy summary plus customer ownership details. */
+    public record AdminPolicySummary(
+            UUID id,
+            String policyNumber,
+            PolicyStatus status,
+            String insuredName,
+            String productCode,
+            LocalDate effectiveDate,
+            LocalDate endDate,
+            int termYears,
+            PaymentFrequency paymentFrequency,
+            BigDecimal annualPremium,
+            BigDecimal installmentPremium,
+            BigDecimal totalPremium,
+            BigDecimal totalPaid,
+            UUID quoteId,
+            String ownerUsername,
+            String ownerEmail,
+            Instant createdAt
+    ) {
+    }
 }

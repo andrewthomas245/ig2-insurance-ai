@@ -8,8 +8,9 @@ create a new quote instead. Premium amounts already paid remain on the policy le
 
 ## What happens if I miss a premium?
 
-A policy stays **Pending** until a full annual premium has been received. Once **Active**,
-each installment is recorded on the ledger up to the total premium for the term. Phase 1
+A policy stays **Pending** until an administrator approves it in the admin portal; paying
+the annual premium is recorded on the ledger but does not activate the policy. Once
+**Active**, each installment is recorded up to the total premium for the term. Phase 1
 does not automatically lapse or expire a policy; a policy only moves to **Claimed** when a
 claim is submitted.
 
@@ -34,8 +35,9 @@ above age 55 according to the current rate table.
 
 ## How is my data protected?
 
-Passwords are hashed with BCrypt, API access uses short-lived JWTs, and every query is scoped
-to the signed-in user. The demo uses synthetic data only.
+Passwords are hashed with BCrypt, API access uses short-lived JWTs with `CUSTOMER`/`ADMIN`
+roles, and customer queries are scoped to the signed-in user. The demo uses synthetic data
+only.
 
 ## Does the assistant calculate my premium?
 

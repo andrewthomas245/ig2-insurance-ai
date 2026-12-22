@@ -16,8 +16,8 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      await login(username.trim(), password);
-      navigate("/quotes");
+      const user = await login(username.trim(), password);
+      navigate(user.role === "ADMIN" ? "/admin" : "/quotes");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -29,7 +29,10 @@ export default function Login() {
     <div className="container narrow page">
       <div className="card auth-card">
         <h1>Welcome back</h1>
-        <p className="muted">Sign in to manage quotes, policies and claims.</p>
+        <p className="muted">
+          Sign in to manage quotes, policies and claims, or to review pending policies in the
+          admin portal.
+        </p>
         <form onSubmit={submit} className="stack">
           <label className="field">
             <span>Username</span>
