@@ -68,7 +68,7 @@ public class PaymentService {
         payment.setPaidAt(Instant.now());
         payments.save(payment);
 
-        // Activation is an explicit admin decision (POST /api/admin/policies/{id}/approve).
+        // Activation is an explicit admin decision (approve or PATCH .../status).
         // Recording payments does not change the policy status.
         return PolicyService.toPayment(payment);
     }

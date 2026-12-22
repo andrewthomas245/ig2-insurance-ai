@@ -415,6 +415,93 @@ class ApiIntegrationTest {
         assertThat(customerDetail.body()).contains("\"status\":\"ACTIVE\"");
     }
 
+    @Test
+    void adminCanManuallyChangePolicyStatus() throws Exception {
+        String customer = register("manual");
+        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, customer);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String quoteId = jsonString(created.body(), "id");
+        HttpResponse<String> issued = send("POST", "/api/quotes/" + quoteId + "/confirm", null, customer);
+        assertThat(issued.statusCode()).isEqualTo(201);
+        String policyId = jsonString(issued.body(), "id");
+        String path = "/api/admin/policies/" + policyId + "/status";
+
+        // Role boundary and validation for the manual override endpoint.
+        HttpResponse<String> forbidden = send("PATCH", path, "{\"status\":\"ACTIVE\"}", customer);
+        assertThat(forbidden.statusCode()).isEqualTo(403);
+        assertThat(forbidden.body()).contains("FORBIDDEN");
+        assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", null).statusCode()).isEqualTo(401);
+
+        String admin = adminToken();
+        HttpResponse<String> invalidStatus = send("PATCH", path, "{\"status\":\"BOGUS\"}", admin);
+        assertThat(invalidStatus.statusCode()).isEqualTo(400);
+        assertThat(invalidStatus.body()).contains("MALFORMED_REQUEST");
+        HttpResponse<String> missingStatus = send("PATCH", path, "{}", admin);
+        assertThat(missingStatus.statusCode()).isEqualTo(400);
+        assertThat(missingStatus.body()).contains("VALIDATION_FAILED");
+        HttpResponse<String> badId = send("PATCH", "/api/admin/policies/not-a-uuid/status", "{\"status\":\"ACTIVE\"}", admin);
+        assertThat(badId.statusCode()).isEqualTo(400);
+        assertThat(badId.body()).contains("MALFORMED_REQUEST");
+        HttpResponse<String> unknown = send("PATCH", "/api/admin/policies/" + UUID.randomUUID() + "/status",
+                "{\"status\":\"ACTIVE\"}", admin);
+        assertThat(unknown.statusCode()).isEqualTo(404);
+        assertThat(unknown.body()).contains("NOT_FOUND");
+
+        // PENDING -> ACTIVE fills the missing cover dates (same rule as approval).
+        HttpResponse<String> active = send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin);
+        assertThat(active.statusCode()).isEqualTo(200);
+        assertThat(active.body()).contains("\"status\":\"ACTIVE\"");
+        assertThat(active.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
+
+        // ACTIVE -> PENDING clears the cover dates; payments still work and claims do not.
+        HttpResponse<String> pending = send("PATCH", path, "{\"status\":\"PENDING\"}", admin);
+        assertThat(pending.statusCode()).isEqualTo(200);
+        assertThat(pending.body()).contains("\"status\":\"PENDING\"", "\"effectiveDate\":null", "\"endDate\":null");
+        assertThat(pay(policyId, "100000.00", "KBZ", customer).statusCode()).isEqualTo(201);
+        HttpResponse<String> pendingClaim = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, customer);
+        assertThat(pendingClaim.statusCode()).isEqualTo(422);
+        assertThat(pendingClaim.body()).contains("POLICY_NOT_ACTIVE");
+
+        // Manual ACTIVE again sets dates; manual CLAIMED preserves dated cover and closes the policy.
+        assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin).statusCode()).isEqualTo(200);
+        HttpResponse<String> manuallyClaimed = send("PATCH", path, "{\"status\":\"CLAIMED\"}", admin);
+        assertThat(manuallyClaimed.statusCode()).isEqualTo(200);
+        assertThat(manuallyClaimed.body()).contains("\"status\":\"CLAIMED\"");
+        assertThat(manuallyClaimed.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
+        HttpResponse<String> payClaimed = pay(policyId, "10000.00", "KBZ", customer);
+        assertThat(payClaimed.statusCode()).isEqualTo(422);
+        assertThat(payClaimed.body()).contains("POLICY_CLAIMED");
+        // No claim row was fabricated: a claim attempt fails the ACTIVE gate, not CLAIM_EXISTS.
+        HttpResponse<String> claimManuallyClaimed = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, customer);
+        assertThat(claimManuallyClaimed.statusCode()).isEqualTo(422);
+        assertThat(claimManuallyClaimed.body()).contains("POLICY_NOT_ACTIVE");
+
+        // Strict approval endpoint still only accepts PENDING policies.
+        HttpResponse<String> approveClaimed = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
+        assertThat(approveClaimed.statusCode()).isEqualTo(422);
+        assertThat(approveClaimed.body()).contains("POLICY_NOT_PENDING");
+
+        // Reopening to ACTIVE lets the customer submit a real claim; the claim row then
+        // survives a later ACTIVE override and keeps blocking duplicate claims.
+        assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin).statusCode()).isEqualTo(200);
+        HttpResponse<String> realClaim = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, customer);
+        assertThat(realClaim.statusCode()).isEqualTo(201);
+        assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin).statusCode()).isEqualTo(200);
+        HttpResponse<String> duplicateClaim = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, customer);
+        assertThat(duplicateClaim.statusCode()).isEqualTo(409);
+        assertThat(duplicateClaim.body()).contains("CLAIM_EXISTS");
+        HttpResponse<String> detail = send("GET", "/api/policies/" + policyId, null, customer);
+        assertThat(detail.body()).contains("\"status\":\"ACTIVE\"");
+    }
+
     private String adminToken() throws Exception {
         HttpResponse<String> response = send("POST", "/api/auth/login", """
                 {"username":"testadmin","password":"AdminPass123"}

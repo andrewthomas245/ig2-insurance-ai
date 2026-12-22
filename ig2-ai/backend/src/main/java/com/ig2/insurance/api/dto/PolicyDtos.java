@@ -101,6 +101,12 @@ public final class PolicyDtos {
     ) {
     }
 
+    /** Admin portal manual status override; mirrors editing the legacy policy status column. */
+    public record UpdatePolicyStatusRequest(
+            @NotNull PolicyStatus status
+    ) {
+    }
+
     /** Admin portal view: policy summary plus customer ownership details. */
     public record AdminPolicySummary(
             UUID id,

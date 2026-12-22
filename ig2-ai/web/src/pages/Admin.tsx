@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { AdminPolicySummary, PolicyStatus } from "../api/types";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
 
 type Filter = "ALL" | PolicyStatus;
+
+const STATUS_OPTIONS: PolicyStatus[] = ["PENDING", "ACTIVE", "CLAIMED"];
 
 export default function Admin() {
   const queryClient = useQueryClient();
@@ -19,6 +21,19 @@ export default function Admin() {
     onSuccess: (policy) => {
       setError(null);
       setNotice(`Policy ${policy.policyNumber} approved — status is now ${titleCase(policy.status)}.`);
+      void queryClient.invalidateQueries({ queryKey: ["adminPolicies"] });
+    },
+    onError: (err) => {
+      setNotice(null);
+      setError(errorMessage(err));
+    }
+  });
+
+  const updateStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: PolicyStatus }) => api.updatePolicyStatus(id, status),
+    onSuccess: (policy) => {
+      setError(null);
+      setNotice(`Policy ${policy.policyNumber} status changed to ${titleCase(policy.status)}.`);
       void queryClient.invalidateQueries({ queryKey: ["adminPolicies"] });
     },
     onError: (err) => {
@@ -42,7 +57,9 @@ export default function Admin() {
       <div className="page-head">
         <div>
           <h1>Admin portal</h1>
-          <p className="muted">Review pending policies and approve them to activate cover.</p>
+          <p className="muted">
+            Review pending policies, approve them, or change any policy status manually.
+          </p>
         </div>
       </div>
 
@@ -84,7 +101,9 @@ export default function Admin() {
             key={policy.id}
             policy={policy}
             approving={approve.isPending && approve.variables === policy.id}
+            updating={updateStatus.isPending && updateStatus.variables?.id === policy.id}
             onApprove={() => approve.mutate(policy.id)}
+            onChangeStatus={(status) => updateStatus.mutate({ id: policy.id, status })}
           />
         ))}
       </div>
@@ -95,12 +114,24 @@ export default function Admin() {
 function AdminPolicyCard({
   policy,
   approving,
-  onApprove
+  updating,
+  onApprove,
+  onChangeStatus
 }: {
   policy: AdminPolicySummary;
   approving: boolean;
+  updating: boolean;
   onApprove: () => void;
+  onChangeStatus: (status: PolicyStatus) => void;
 }) {
+  const [selectedStatus, setSelectedStatus] = useState<PolicyStatus>(policy.status);
+
+  useEffect(() => {
+    setSelectedStatus(policy.status);
+  }, [policy.status]);
+
+  const busy = approving || updating;
+
   return (
     <article className="card policy-card">
       <header className="policy-head">
@@ -141,16 +172,42 @@ function AdminPolicyCard({
       </div>
 
       <div className="actions">
-        {policy.status === "PENDING" ? (
+        {policy.status === "PENDING" && (
           <button
             className="btn btn-primary btn-small"
             type="button"
-            disabled={approving}
+            disabled={busy}
             onClick={onApprove}
           >
             {approving ? "Approving…" : "Approve policy"}
           </button>
-        ) : (
+        )}
+        <div className="status-editor">
+          <label className="muted small" htmlFor={`status-${policy.id}`}>
+            Change status
+          </label>
+          <select
+            id={`status-${policy.id}`}
+            value={selectedStatus}
+            disabled={busy}
+            onChange={(event) => setSelectedStatus(event.target.value as PolicyStatus)}
+          >
+            {STATUS_OPTIONS.map((status) => (
+              <option key={status} value={status}>
+                {titleCase(status)}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn btn-small btn-ghost"
+            type="button"
+            disabled={busy || selectedStatus === policy.status}
+            onClick={() => onChangeStatus(selectedStatus)}
+          >
+            {updating ? "Updating…" : "Update status"}
+          </button>
+        </div>
+        {policy.status !== "PENDING" && (
           <span className="muted small">
             {policy.status === "ACTIVE"
               ? "Approved — cover active."

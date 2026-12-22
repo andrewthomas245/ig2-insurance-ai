@@ -3,13 +3,15 @@
 ## The single-claim rule
 
 A policy can be claimed **once**. Submitting a claim immediately moves the policy to
-**Claimed**, closes it to further claims and premium payments, and cannot be undone in the
-application. Make sure all premium payments you intend to make are recorded first.
+**Claimed**, closes it to further claims and premium payments, and cannot be undone by the
+customer in the application (only an administrator can manually override the status in the
+admin portal). Make sure all premium payments you intend to make are recorded first.
 
 ## When a claim can be submitted
 
 - The policy status must be **Active** (approved by an administrator in the admin
-  portal). A pending policy cannot be claimed.
+  portal, or set to Active through the admin status override). A pending policy cannot be
+  claimed.
 - If the policy is not yet **Claimed**, the claim types offered are:
 
 | Claim type | When it can be chosen |
@@ -40,10 +42,10 @@ for a later phase; the application does not present those steps in Phase 1.
 ## Payment of premiums after a claim
 
 Once a policy is **Claimed**, further premium payments are not accepted (`POLICY_CLAIMED`).
-If the policy is still pending — or has not yet been approved by an administrator — it
+If the policy is still pending — or has not been set to Active by an administrator — it
 cannot be claimed. Partial payments toward the total term premium are allowed while the
 policy is pending or active, up to the amount left to pay; paying the annual premium does
-not change the status, only admin approval does.
+not change the status, only an admin action (approval or status override) does.
 
 ## Timelines
 

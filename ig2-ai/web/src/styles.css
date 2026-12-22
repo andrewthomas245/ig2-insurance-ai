@@ -576,6 +576,19 @@ tr:last-child td {
   color: var(--ink);
 }
 
+.status-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.status-editor select {
+  width: auto;
+  min-width: 130px;
+  padding: 0.4rem 0.6rem;
+}
+
 @media (max-width: 900px) {
   .hero {
     grid-template-columns: 1fr;

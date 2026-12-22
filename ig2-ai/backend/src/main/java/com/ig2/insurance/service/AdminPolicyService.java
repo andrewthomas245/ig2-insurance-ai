@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -45,22 +46,56 @@ public class AdminPolicyService {
 
     /**
      * Approve a pending policy: PENDING -> ACTIVE and start the cover period.
-     * Approval is the only status transition into ACTIVE; payments never activate.
+     * This is the strict one-click approval path; dates are set on approval.
      */
     @Transactional
     public PolicyDtos.AdminPolicySummary approve(UUID policyId) {
-        Policy policy = policies.findById(policyId)
-                .orElseThrow(() -> new NotFoundException("Policy not found: " + policyId));
+        Policy policy = requirePolicy(policyId);
         if (policy.getStatus() != PolicyStatus.PENDING) {
             throw new DomainException("POLICY_NOT_PENDING", "Only pending policies can be approved");
         }
+        return applyStatus(policy, PolicyStatus.ACTIVE);
+    }
 
-        LocalDate start = LocalDate.now(ZoneOffset.UTC);
-        policy.setStatus(PolicyStatus.ACTIVE);
-        policy.setEffectiveDate(start);
-        policy.setEndDate(start.plusYears(policy.getQuote().getTermYears()));
+    /**
+     * Manual admin override, replacing the archived app's direct policystatus column edit.
+     * Any transition is allowed; only the status and the relevant cover dates are changed:
+     * PENDING clears dates, ACTIVE fills missing dates, CLAIMED preserves existing dates and
+     * does not fabricate a claim record. Payments/claims then follow the current status.
+     */
+    @Transactional
+    public PolicyDtos.AdminPolicySummary updateStatus(UUID policyId, PolicyStatus target) {
+        Objects.requireNonNull(target, "status is required");
+        Policy policy = requirePolicy(policyId);
+        return applyStatus(policy, target);
+    }
+
+    private PolicyDtos.AdminPolicySummary applyStatus(Policy policy, PolicyStatus target) {
+        switch (target) {
+            case PENDING -> {
+                policy.setStatus(PolicyStatus.PENDING);
+                policy.setEffectiveDate(null);
+                policy.setEndDate(null);
+            }
+            case ACTIVE -> {
+                policy.setStatus(PolicyStatus.ACTIVE);
+                if (policy.getEffectiveDate() == null) {
+                    LocalDate start = LocalDate.now(ZoneOffset.UTC);
+                    policy.setEffectiveDate(start);
+                    policy.setEndDate(start.plusYears(policy.getQuote().getTermYears()));
+                } else if (policy.getEndDate() == null) {
+                    policy.setEndDate(policy.getEffectiveDate().plusYears(policy.getQuote().getTermYears()));
+                }
+            }
+            case CLAIMED -> policy.setStatus(PolicyStatus.CLAIMED);
+        }
         policies.save(policy);
         return toAdminSummary(policy);
+    }
+
+    private Policy requirePolicy(UUID policyId) {
+        return policies.findById(policyId)
+                .orElseThrow(() -> new NotFoundException("Policy not found: " + policyId));
     }
 
     private PolicyDtos.AdminPolicySummary toAdminSummary(Policy policy) {

@@ -8,11 +8,11 @@ create a new quote instead. Premium amounts already paid remain on the policy le
 
 ## What happens if I miss a premium?
 
-A policy stays **Pending** until an administrator approves it in the admin portal; paying
-the annual premium is recorded on the ledger but does not activate the policy. Once
-**Active**, each installment is recorded up to the total premium for the term. Phase 1
-does not automatically lapse or expire a policy; a policy only moves to **Claimed** when a
-claim is submitted.
+A policy stays **Pending** until an administrator approves it (or sets its status to
+**Active**) in the admin portal; paying the annual premium is recorded on the ledger but
+does not activate the policy. Once **Active**, each installment is recorded up to the total
+premium for the term. Phase 1 does not automatically lapse or expire a policy; a policy
+moves to **Claimed** when a claim is submitted (or when an administrator sets it manually).
 
 ## Is the premium fixed for the whole term?
 

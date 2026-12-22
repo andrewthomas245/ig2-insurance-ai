@@ -38,9 +38,12 @@ quote is rejected with `NO_RATE_FOR_BAND`. The application never returns a zero 
 ## Policy status
 
 - **Pending** — the quote has been confirmed and a policy number issued; waiting for
-  administrator approval, cover has not started.
-- **Active** — an administrator has approved the policy; effective and end dates are set.
-- **Claimed** — a claim has been submitted; the policy is closed to further payments and claims.
+  administrator approval (or activation through the admin status override), cover has not
+  started.
+- **Active** — an administrator has approved or set the policy to Active; effective and end
+  dates are set.
+- **Claimed** — a claim has been submitted or an administrator has set the status to Claimed;
+  the policy is closed to further payments and claims.
 
 Payments can be made as installments (for example monthly, quarterly or semi-annually) up
 to the total premium for the term, using KBZ, AYA, CB or AGD, with a minimum payment of

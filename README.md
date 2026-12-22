@@ -4,7 +4,7 @@ A full-stack insurance application for the **IG2 short-term endowment life** pro
 **Spring Boot 4.2 REST API** (Java 21) + **React 19 SPA**.
 
 It covers the complete policy lifecycle — premium calculation, quote creation and
-confirmation, policy issuance, admin approval and activation, premium payments, and claim
+confirmation, policy issuance, admin approval and manual status override, premium payments, and claim
 submission — on a deterministic rate-table pricing engine with JWT authentication,
 role-based access (`CUSTOMER` / `ADMIN`) and owner-scoped data access. The codebase is
 structured as a foundation for the AI showcase (Spring AI tools, cited RAG, MCP server,
@@ -21,7 +21,9 @@ evals) planned in Phases 2–5.
 | 5 | Evals, observability, hardening | ⏳ |
 
 See [`ig2-ai/docs/SPEC.md`](ig2-ai/docs/SPEC.md) for the functional/API specification,
-and [`ig2-ai/docs/ROADMAP.md`](ig2-ai/docs/ROADMAP.md) /
+[`ig2-ai/docs/BUSINESS-FLOW.md`](ig2-ai/docs/BUSINESS-FLOW.md) for the start-to-finish
+business flow and conditions, and
+[`ig2-ai/docs/ROADMAP.md`](ig2-ai/docs/ROADMAP.md) /
 [`ig2-ai/docs/ARCHITECTURE.md`](ig2-ai/docs/ARCHITECTURE.md) for the plan and design.
 
 ## Stack
@@ -105,7 +107,8 @@ Override with `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `APP_JWT_SEC
 this mode.
 
 Register a customer in the UI, create a quote and confirm it to issue a `PENDING` policy.
-An admin must approve it to move it to `ACTIVE`; set `APP_ADMIN_USERNAME`,
+An admin must approve it (or set its status to `ACTIVE` in the admin portal) to move it to
+`ACTIVE`; set `APP_ADMIN_USERNAME`,
 `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` to bootstrap the first admin in non-local
 environments (or sign in with `admin / admin1234` in the seeded local H2 profile).
 
@@ -126,7 +129,8 @@ environments (or sign in with `admin / admin1234` in the seeded local H2 profile
 | POST/GET | `/api/policies/{id}/payments` | JWT · CUSTOMER | record / list premium payments (does not change status) |
 | POST/GET | `/api/policies/{id}/claims` | JWT · CUSTOMER | submit the single claim (closes policy) / list |
 | GET | `/api/admin/policies` | JWT · ADMIN | list all policies (pending first) with customer details |
-| POST | `/api/admin/policies/{id}/approve` | JWT · ADMIN | approve a `PENDING` policy → `ACTIVE` |
+| POST | `/api/admin/policies/{id}/approve` | JWT · ADMIN | approve a `PENDING` policy → `ACTIVE` (sets cover dates) |
+| PATCH | `/api/admin/policies/{id}/status` | JWT · ADMIN | manually set policy status `PENDING` / `ACTIVE` / `CLAIMED` (updates relevant date columns; replaces the legacy DB status edit) |
 
 All money is `BigDecimal`; the LLM (Phase 2) never computes premiums — it calls `POST /api/products/premium`.
 Customer endpoints require `CUSTOMER`; `/api/admin/**` requires `ADMIN`; mismatches return
@@ -230,14 +234,16 @@ Last verified: **2026-12-22** (local H2 profile, Windows, JDK 21.0.13, Maven 3.9
 
 | Check | Result |
 |---|---|
-| `ig2-ai/backend/mvnw.cmd verify` | 16 tests, 1 skipped (Docker-gated Postgres smoke test) |
+| `ig2-ai/backend/mvnw.cmd verify` | 17 tests, 1 skipped (Docker-gated Postgres smoke test) |
 | `ig2-ai/web/npm run build` | TypeScript + Vite build clean |
 | End-to-end API test | register → quote → confirm → `PENDING` → admin approve → `ACTIVE` → pay → claim → policy `CLAIMED` |
 | Flow-parity tests | quote edit before/after policy; payments allow installments, balance cap, fully-paid cap, but do not change status; single claim + Maturity eligibility |
 | Validation & error tests | field validation, malformed/invalid-UUID bodies, 404 unknown route, 405 wrong method, auth/duplicate registration, payment minimum/duplicate reference/claim eligibility |
-| Role-based access tests | `ADMIN` bootstrap + admin list/approve; customer gets `403 FORBIDDEN` on `/api/admin/**`; admin gets `403` on customer endpoints; missing/invalid JWT gets `401 UNAUTHORIZED`; role injection on register stays `CUSTOMER` |
+| Role-based access tests | `ADMIN` bootstrap + admin list/approve + manual status override; customer gets `403 FORBIDDEN` on `/api/admin/**`; admin gets `403` on customer endpoints; missing/invalid JWT gets `401 UNAUTHORIZED`; role injection on register stays `CUSTOMER` |
+| Admin status override test | `PATCH /api/admin/policies/{id}/status` sets `PENDING`/`ACTIVE`/`CLAIMED`; `PENDING` clears dates, `ACTIVE` fills missing dates, `CLAIMED` preserves dates and creates no claim; payments/claims follow the resulting status; invalid/missing status and unknown ids return the standard 4xx errors |
 | Ownership regression | a second user gets 404 on another user's quote/policy/payments/claims |
-| Live API smoke (8081) | 24/24 checks: `401 UNAUTHORIZED` JSON (+ `WWW-Authenticate: Bearer`) and `403 FORBIDDEN` role boundaries; quote → confirm `PENDING` → annual payment leaves it `PENDING` → admin sees owner and approves → `ACTIVE` with dates → Death claim → `CLAIMED`; second approve `422 POLICY_NOT_PENDING`, pending claim `422 POLICY_NOT_ACTIVE`, second claim `409 CLAIM_EXISTS`, payment after claim `422 POLICY_CLAIMED` |
+| Live API smoke (8081) | 24/24 checks: `401 UNAUTHORIZED` JSON (+ `WWW-Authenticate: Bearer`) and `403 FORBIDDEN` role boundaries; quote → confirm `PENDING` → annual payment leaves it `PENDING` → admin sees owner and approves → `ACTIVE` with dates → Death claim → `CLAIMED`; second approve `422 POLICY_NOT_PENDING`, pending claim `422 POLICY_NOT_ACTIVE`, second claim `409 CLAIM_EXISTS`, payment after claim `422 POLICY_CLAIMED`; manual `PATCH .../status`: `ACTIVE` fills dates, `PENDING` clears dates, `CLAIMED` preserves dates and fabricates no claim, same-status idempotent, invalid/missing/unknown errors |
+| Admin portal browser check | `/admin` loads with Pending/All/Active/Claimed filters and per-policy **Change status** dropdown + **Update status**; changing the dropdown enables the update button; no console errors (live data left untouched) |
 | Legacy local H2 upgrade | old `app_user.role` ENUM (`CUSTOMER` only) converted automatically to varchar on startup; `admin` seeded and login works |
 | IDE-equivalent run | `mvn spring-boot:run` with the `local` profile: starts, health 200, `demo` login OK |
 | Local jar run | `java -jar … --spring.profiles.active=local --server.port=8081`: health 200, `demo` and `admin` logins OK, Vite SPA on 5173 returns 200 |
@@ -256,7 +262,7 @@ known design issues:
 | `Users`, BCrypt, `WebSecurityConfigurerAdapter`, CSRF off | `AppUser`, SecurityFilterChain, stateless JWT, CSRF N/A |
 | `Addresses`/`Benificiaries` 1-1 tables keyed by quote id | `@Embeddable` address + up to 3 beneficiaries in `quote_beneficiary` |
 | `Policies`, `Payments`, `Claims` | Same aggregates: `PENDING → ACTIVE → CLAIMED` (admin approval activates), installment payments via KBZ/AYA/CB/AGD with caps, single claim per policy closes it |
-| Single customer role | `CUSTOMER` / `ADMIN` roles with method security, `/api/admin/**`, and a React admin portal to approve pending policies |
+| Single customer role | `CUSTOMER` / `ADMIN` roles with method security, `/api/admin/**`, and a React admin portal to approve pending policies or manually override any policy status |
 | JSF `p:wizard` screens | Multi-step React forms |
 | `ddl-auto=update`, `double` money, `java.util.Date` | Flyway, `BigDecimal`, `java.time` |
 | IDOR-prone `fetchBy*` lookups | Every repository query scoped by `user_id` |
