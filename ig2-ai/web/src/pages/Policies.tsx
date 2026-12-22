@@ -1,17 +1,22 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import type { PaymentMethod, PolicySummary } from "../api/types";
+import type { ClaimDto, PaymentDto, PaymentMethod, PolicySummary } from "../api/types";
+import Modal from "../components/Modal";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
+
+interface ModalContent {
+  title: string;
+  body: ReactNode;
+}
 
 export default function Policies() {
   const queryClient = useQueryClient();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [modal, setModal] = useState<ModalContent | null>(null);
   const policies = useQuery({ queryKey: ["policies"], queryFn: api.policies });
 
-  function refresh(message: string) {
-    setNotice(message);
+  function refresh() {
     void queryClient.invalidateQueries({ queryKey: ["policies"] });
     void queryClient.invalidateQueries({ queryKey: ["quotes"] });
   }
@@ -32,7 +37,6 @@ export default function Policies() {
         </Link>
       </div>
 
-      {notice && <div className="alert alert-success">{notice}</div>}
       {policies.error && <div className="alert alert-error">{errorMessage(policies.error)}</div>}
       {policies.isLoading && <p className="muted">Loading policies…</p>}
 
@@ -48,17 +52,37 @@ export default function Policies() {
 
       <div className="policy-list">
         {policies.data?.map((policy) => (
-          <PolicyCard key={policy.id} policy={policy} onChanged={refresh} />
+          <PolicyCard
+            key={policy.id}
+            policy={policy}
+            onChanged={refresh}
+            onNotify={setModal}
+          />
         ))}
       </div>
+
+      {modal && (
+        <Modal open title={modal.title} onClose={() => setModal(null)}>
+          {modal.body}
+        </Modal>
+      )}
     </div>
   );
 }
 
-function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (message: string) => void }) {
+function PolicyCard({
+  policy,
+  onChanged,
+  onNotify
+}: {
+  policy: PolicySummary;
+  onChanged: () => void;
+  onNotify: (content: ModalContent) => void;
+}) {
   const [action, setAction] = useState<"pay" | "claim" | null>(null);
   const fullyPaid = policy.totalPaid >= policy.totalPremium;
   const canPay = policy.status !== "CLAIMED" && !fullyPaid;
+  const claimable = policy.status === "ACTIVE" && policy.totalPaid >= policy.annualPremium;
 
   return (
     <article className="card policy-card">
@@ -107,37 +131,130 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
           <span className="muted small">Premium paid in full</span>
         )}
         {policy.status === "CLAIMED" && (
-          <span className="muted small">Policy claimed — closed to further payments.</span>
+          <span className="muted small">Policy claimed — closed to further payments and claims.</span>
         )}
         {policy.status === "PENDING" && (
           <span className="muted small">Pending — yearly premium not yet fully paid.</span>
         )}
         {policy.status === "ACTIVE" && (
-          <button
-            className="btn btn-small btn-ghost"
-            type="button"
-            onClick={() => setAction(action === "claim" ? null : "claim")}
-          >
-            Submit claim
-          </button>
+          <>
+            <button
+              className="btn btn-small btn-ghost"
+              type="button"
+              onClick={() => {
+                if (!claimable) {
+                  onNotify({
+                    title: "Policy not claimable yet",
+                    body: (
+                      <>
+                        <p>
+                          This policy is Active, but the yearly premium is not yet paid in full.
+                        </p>
+                        <p>
+                          The policy becomes claimable once the yearly premium is paid in full.
+                        </p>
+                      </>
+                    )
+                  });
+                  return;
+                }
+                setAction(action === "claim" ? null : "claim");
+              }}
+            >
+              Submit claim
+            </button>
+            <span className="muted small">
+              {claimable
+                ? fullyPaid
+                  ? "This policy is claimable now — Maturity, Permanently Disabled and Death claims are available."
+                  : "This policy is claimable now — yearly premium paid in full."
+                : "Yearly premium not yet fully paid — not claimable yet."}
+            </span>
+          </>
         )}
       </div>
 
       {action === "pay" && (
         <PaymentForm
           policy={policy}
-          onDone={() => {
+          onDone={(payment) => {
             setAction(null);
-            onChanged("Payment recorded.");
+            onChanged();
+
+            const paidAfter = policy.totalPaid + payment.amount;
+            const remainingAfter = Math.max(policy.totalPremium - paidAfter, 0);
+            const yearlyPaid = paidAfter >= policy.annualPremium;
+            const fullyPaidAfter = paidAfter >= policy.totalPremium;
+            const activated = policy.status === "PENDING" && yearlyPaid;
+            const title = activated
+              ? "Policy active"
+              : fullyPaidAfter
+                ? "Premium paid in full"
+                : "Payment recorded";
+
+            onNotify({
+              title,
+              body: (
+                <>
+                  <p>
+                    {formatMoney(payment.amount)} was recorded by {payment.method} (reference{" "}
+                    {payment.reference}).
+                  </p>
+                  <p>
+                    Total paid: {formatMoney(paidAfter)} of {formatMoney(policy.totalPremium)}.
+                    Remaining: {formatMoney(remainingAfter)}.
+                  </p>
+                  {activated && (
+                    <p>
+                      The yearly premium is paid in full. The policy is now Active and cover dates
+                      have been set.
+                    </p>
+                  )}
+                  {yearlyPaid ? (
+                    <>
+                      <p>This policy is claimable now.</p>
+                      {fullyPaidAfter ? (
+                        <p className="modal-note">
+                          Maturity, Permanently Disabled and Death claims are available.
+                        </p>
+                      ) : (
+                        <p className="modal-note">
+                          Maturity claims require the total premium to be paid in full. Permanently
+                          Disabled and Death claims are available now.
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p>
+                      The yearly premium is not yet paid in full. The policy is not claimable yet.
+                    </p>
+                  )}
+                </>
+              )
+            });
           }}
         />
       )}
       {action === "claim" && (
         <ClaimForm
           policy={policy}
-          onDone={() => {
+          onDone={(claim) => {
             setAction(null);
-            onChanged("Claim submitted. Policy status is now Claimed.");
+            onChanged();
+            onNotify({
+              title: "Claim submitted",
+              body: (
+                <>
+                  <p>
+                    Claim type: {claim.reason}. Claim status: {titleCase(claim.status)}.
+                  </p>
+                  <p>
+                    Policy {policy.policyNumber} is now Claimed. The policy is closed to further
+                    payments and claims.
+                  </p>
+                </>
+              )
+            });
           }}
         />
       )}
@@ -145,7 +262,13 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
   );
 }
 
-function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => void }) {
+function PaymentForm({
+  policy,
+  onDone
+}: {
+  policy: PolicySummary;
+  onDone: (payment: PaymentDto) => void;
+}) {
   const remaining = Math.max(policy.totalPremium - policy.totalPaid, 0);
   const minAmount = Math.min(10_000, remaining);
   const defaultAmount = Math.min(Math.max(policy.installmentPremium, minAmount), remaining);
@@ -214,7 +337,13 @@ function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => 
   );
 }
 
-function ClaimForm({ policy, onDone }: { policy: PolicySummary; onDone: () => void }) {
+function ClaimForm({
+  policy,
+  onDone
+}: {
+  policy: PolicySummary;
+  onDone: (claim: ClaimDto) => void;
+}) {
   const yearlyPaid = policy.totalPaid >= policy.annualPremium;
   const fullyPaid = policy.totalPaid >= policy.totalPremium;
   const claimTypes = fullyPaid

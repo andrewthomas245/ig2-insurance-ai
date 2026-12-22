@@ -1,15 +1,22 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { PaymentMethod, QuoteSummary } from "../api/types";
+import Modal from "../components/Modal";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
 
 const PAYMENT_METHODS: PaymentMethod[] = ["KBZ", "AYA", "CB", "AGD"];
 
+interface ModalContent {
+  title: string;
+  body: ReactNode;
+}
+
 export default function Quotes() {
   const queryClient = useQueryClient();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [modal, setModal] = useState<ModalContent | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<QuoteSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const quotes = useQuery({ queryKey: ["quotes"], queryFn: api.quotes });
@@ -19,9 +26,31 @@ export default function Quotes() {
       api.confirmQuote(id, paymentMethod),
     onSuccess: (policy) => {
       setError(null);
-      setNotice(
-        `Policy ${policy.policyNumber} issued (${titleCase(policy.status)}) — first installment recorded.`
-      );
+      const claimable = policy.status === "ACTIVE" && policy.totalPaid >= policy.annualPremium;
+      setModal({
+        title: "Policy issued",
+        body: (
+          <>
+            <p>
+              Policy {policy.policyNumber} has been issued with status{" "}
+              {titleCase(policy.status)}. The first installment has been recorded.
+            </p>
+            {claimable ? (
+              <p>This policy is claimable now.</p>
+            ) : policy.status === "ACTIVE" ? (
+              <p>
+                The yearly premium has not yet been paid in full. The policy becomes claimable
+                once the yearly premium is paid in full.
+              </p>
+            ) : (
+              <p>
+                The policy becomes Active when the yearly premium is paid in full. It is
+                claimable once it is Active and the yearly premium is paid in full.
+              </p>
+            )}
+          </>
+        )
+      });
       void queryClient.invalidateQueries({ queryKey: ["quotes"] });
       void queryClient.invalidateQueries({ queryKey: ["policies"] });
     },
@@ -32,10 +61,17 @@ export default function Quotes() {
     mutationFn: (id: string) => api.deleteQuote(id),
     onSuccess: () => {
       setError(null);
-      setNotice("Draft quote deleted.");
+      setDeleteTarget(null);
+      setModal({
+        title: "Draft quote deleted",
+        body: <p>The draft quote has been removed. It no longer appears in your quotes.</p>
+      });
       void queryClient.invalidateQueries({ queryKey: ["quotes"] });
     },
-    onError: (err) => setError(errorMessage(err))
+    onError: (err) => {
+      setDeleteTarget(null);
+      setError(errorMessage(err));
+    }
   });
 
   return (
@@ -53,9 +89,47 @@ export default function Quotes() {
         </Link>
       </div>
 
-      {notice && <div className="alert alert-success">{notice}</div>}
       {error && <div className="alert alert-error">{error}</div>}
       {quotes.error && <div className="alert alert-error">{errorMessage(quotes.error)}</div>}
+
+      {modal && (
+        <Modal open title={modal.title} onClose={() => setModal(null)}>
+          {modal.body}
+        </Modal>
+      )}
+
+      {deleteTarget && (
+        <Modal
+          open
+          title="Delete draft quote?"
+          onClose={() => setDeleteTarget(null)}
+          actions={
+            <>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                disabled={remove.isPending}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-danger"
+                type="button"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(deleteTarget.id)}
+              >
+                {remove.isPending ? "Deleting…" : "Delete"}
+              </button>
+            </>
+          }
+        >
+          <p>
+            This removes the draft quote for {deleteTarget.insuredName}. This action cannot be
+            undone.
+          </p>
+        </Modal>
+      )}
 
       {quotes.isLoading && <p className="muted">Loading quotes…</p>}
 
@@ -115,7 +189,7 @@ export default function Quotes() {
                         confirming={confirm.isPending && confirm.variables?.id === quote.id}
                         removing={remove.isPending && remove.variables === quote.id}
                         onConfirm={(paymentMethod) => confirm.mutate({ id: quote.id, paymentMethod })}
-                        onRemove={() => remove.mutate(quote.id)}
+                        onRemove={() => setDeleteTarget(quote)}
                       />
                     )}
                   </td>
@@ -173,11 +247,7 @@ function DraftQuoteActions({
         className="btn btn-small btn-danger"
         type="button"
         disabled={removing}
-        onClick={() => {
-          if (window.confirm("Delete this draft quote?")) {
-            onRemove();
-          }
-        }}
+        onClick={onRemove}
       >
         Delete
       </button>

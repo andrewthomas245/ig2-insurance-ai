@@ -354,6 +354,13 @@ Routes (client-side, `BrowserRouter`):
   `Authorization: Bearer …`; 401 clears the session.
 - Server state is fetched with TanStack Query; forms show RFC 7807 `detail` and validation
   field errors (the SPA `errorMessage` helper flattens `errors` field messages).
+- Transaction outcomes are shown in accessible modal dialogs (`role="dialog"`, Escape,
+  backdrop click and close button) with factual process copy rather than congratulatory
+  messages. This covers quote confirmation (issued as Active/Pending and claimability),
+  payment recording (activation and “This policy is claimable now.” when the yearly premium
+  is paid in full), claim submission, admin activation, quote deletion confirmation and
+  deletion confirmation. Clicking **Submit claim** on an Active policy before the yearly
+  premium is fully paid opens a modal explaining that the policy is not claimable yet.
 - The SPA never computes premiums itself; the server is authoritative.
 
 ### FR-9 Local development modes

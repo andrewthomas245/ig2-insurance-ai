@@ -1,15 +1,21 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { AdminPolicySummary, PolicyStatus } from "../api/types";
+import Modal from "../components/Modal";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
 
 type Filter = "ALL" | PolicyStatus;
 
+interface ModalContent {
+  title: string;
+  body: ReactNode;
+}
+
 export default function Admin() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<Filter>("PENDING");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [modal, setModal] = useState<ModalContent | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const policies = useQuery({ queryKey: ["adminPolicies"], queryFn: api.adminPolicies });
@@ -18,11 +24,24 @@ export default function Admin() {
     mutationFn: (id: string) => api.activatePolicy(id),
     onSuccess: (policy) => {
       setError(null);
-      setNotice(`Policy ${policy.policyNumber} activated.`);
+      setModal({
+        title: "Policy activated",
+        body: (
+          <>
+            <p>
+              Policy {policy.policyNumber} is now {titleCase(policy.status)}. Cover dates are{" "}
+              {formatDate(policy.effectiveDate)} to {formatDate(policy.endDate)}.
+            </p>
+            <p className="modal-note">
+              The customer can record payments and submit a claim when the yearly premium is paid
+              in full.
+            </p>
+          </>
+        )
+      });
       void queryClient.invalidateQueries({ queryKey: ["adminPolicies"] });
     },
     onError: (err) => {
-      setNotice(null);
       setError(errorMessage(err));
     }
   });
@@ -49,9 +68,14 @@ export default function Admin() {
         </div>
       </div>
 
-      {notice && <div className="alert alert-success">{notice}</div>}
       {error && <div className="alert alert-error">{error}</div>}
       {policies.error && <div className="alert alert-error">{errorMessage(policies.error)}</div>}
+
+      {modal && (
+        <Modal open title={modal.title} onClose={() => setModal(null)}>
+          {modal.body}
+        </Modal>
+      )}
 
       <div className="filter-tabs" role="tablist" aria-label="Policy status">
         {tabs.map((tab) => (
