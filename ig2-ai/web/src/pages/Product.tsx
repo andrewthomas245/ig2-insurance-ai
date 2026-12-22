@@ -45,21 +45,17 @@ const sections: ProductSection[] = [
     title: "Insurable Age",
     icon: "/img/agegroup.jpg",
     content: (
-      <>
-        <ul>
-          <li>Between 10 to 60 years old.</li>
-        </ul>
-        <p>
-          (If the insured person is within 10 -18 years, the approval letter from their
-          guardian will be needed.)
-        </p>
-        <ul>
-          <li>
-            The person between the age of 10-18 years can insure with the parent's
-            agreement.
-          </li>
-        </ul>
-      </>
+      <ul>
+        <li>Between 10 and 60 years old.</li>
+        <li>
+          If the insured person is within 10–18 years, the approval letter from their
+          guardian will be needed.
+        </li>
+        <li>
+          The person between the age of 10–18 years can insure with the parent’s
+          agreement.
+        </li>
+      </ul>
     )
   },
   {
