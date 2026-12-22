@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { PremiumBreakdown } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { errorMessage, formatMoney } from "../lib/format";
 
 const PRODUCT_CODE = "ENDOWMENT";
 
 export default function Home() {
+  const { user } = useAuth();
   const product = useQuery({ queryKey: ["product"], queryFn: api.product });
 
   const [age, setAge] = useState(30);
@@ -44,9 +46,15 @@ export default function Home() {
             rate table, real policy lifecycle, and an AI assistant on top.
           </p>
           <div className="hero-actions">
-            <Link className="btn btn-primary" to="/register">
-              Create an account
-            </Link>
+            {user ? (
+              <Link className="btn btn-primary" to={user.role === "ADMIN" ? "/admin" : "/quotes"}>
+                {user.role === "ADMIN" ? "Admin portal" : "My quotes"}
+              </Link>
+            ) : (
+              <Link className="btn btn-primary" to="/register">
+                Create an account
+              </Link>
+            )}
             <a className="btn btn-ghost" href="#calculator">
               Try the calculator
             </a>

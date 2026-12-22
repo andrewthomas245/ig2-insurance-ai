@@ -28,6 +28,21 @@ function Protected({ children, role }: { children: ReactNode; role: Role }) {
   return <>{children}</>;
 }
 
+function PublicOnly({ children }: { children: ReactNode }) {
+  const { user, ready } = useAuth();
+  if (!ready) {
+    return (
+      <div className="container page">
+        <p className="muted">Loading…</p>
+      </div>
+    );
+  }
+  if (user) {
+    return <Navigate to={user.role === "ADMIN" ? "/admin" : "/quotes"} replace />;
+  }
+  return <>{children}</>;
+}
+
 function NavBar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -91,8 +106,22 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+          <Route
+            path="/login"
+            element={
+              <PublicOnly>
+                <Login />
+              </PublicOnly>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <PublicOnly>
+                <Register />
+              </PublicOnly>
+            }
+          />
           <Route
             path="/admin"
             element={
