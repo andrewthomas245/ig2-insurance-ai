@@ -1182,7 +1182,7 @@ tr:last-child td {
   margin-bottom: 1.1rem;
 }
 
-.claim-success-lead {
+.claim-success-page .claim-success-lead {
   margin: 0 auto;
   max-width: 46ch;
   color: var(--muted);
