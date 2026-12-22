@@ -208,6 +208,13 @@ Repeating confirm after issuance returns `409 POLICY_EXISTS` (checked first, bef
 processing is not relevant to the exception order). Confirming a deleted/foreign/unknown
 quote returns `404 NOT_FOUND`.
 
+**SPA quote detail (`/quotes/:id`):** shows Personal, Address, Beneficiary (all 1–3) and
+Payment Information panels. A `DRAFT` quote offers **Confirm & issue** with a first payment
+method select, **Edit quote** and **Delete quote** (custom confirmation modal; deletion returns
+to `/quotes` with a notice). Confirming shows the `Policy issued` modal and then links to the
+issued policy; an issued quote shows its policy status and a **View policy** action but no
+edit/delete controls. Unknown or unowned quotes render a not-found state instead of data.
+
 ### Step 6 — Premium payments (ledger + legacy activation)
 
 **`POST /api/policies/{id}/payments`** — `CUSTOMER` owner, `201 PaymentDto`.
@@ -235,6 +242,14 @@ already `ACTIVE` or still below the yearly premium, status/dates are unchanged. 
 more after activation (up to the total premium) never changes status or dates.
 
 List payments: `GET /api/policies/{id}/payments` — owner only, newest first.
+
+**SPA policy detail (`/policies/:id`):** shows Policy Information (status, cover dates, term,
+frequency, premiums, total paid and remaining), the next-step/claim-status guidance, the
+original quote's Personal, Address and Beneficiary panels, Payment History with totals, and
+Claim Information when a claim exists. Eligible policies expose the same **Record payment**
+and **Submit claim** actions as the policy card; payments refresh the detail and show the
+payment outcome modal, and claim submission redirects to `/claims/success/:policyId`. Unknown
+or unowned policies render a not-found state.
 
 ### Step 7 — Admin portal: manual activation only
 

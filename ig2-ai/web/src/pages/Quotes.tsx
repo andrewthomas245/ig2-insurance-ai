@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import type { PaymentMethod, QuoteSummary } from "../api/types";
 import Modal from "../components/Modal";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
+import { policyIssuedNotice } from "../lib/notices";
 
 const PAYMENT_METHODS: PaymentMethod[] = ["KBZ", "AYA", "CB", "AGD"];
 
@@ -41,31 +42,7 @@ export default function Quotes() {
       api.confirmQuote(id, paymentMethod),
     onSuccess: (policy) => {
       setError(null);
-      const claimable = policy.status === "ACTIVE" && policy.totalPaid >= policy.annualPremium;
-      setModal({
-        title: "Policy issued",
-        body: (
-          <>
-            <p>
-              Policy {policy.policyNumber} has been issued with status{" "}
-              {titleCase(policy.status)}. The first installment has been recorded.
-            </p>
-            {claimable ? (
-              <p>This policy is claimable now.</p>
-            ) : policy.status === "ACTIVE" ? (
-              <p>
-                The yearly premium has not yet been paid in full. The policy becomes claimable
-                once the yearly premium is paid in full.
-              </p>
-            ) : (
-              <p>
-                The policy becomes Active when the yearly premium is paid in full. It is
-                claimable once it is Active and the yearly premium is paid in full.
-              </p>
-            )}
-          </>
-        )
-      });
+      setModal(policyIssuedNotice(policy));
       void queryClient.invalidateQueries({ queryKey: ["quotes"] });
       void queryClient.invalidateQueries({ queryKey: ["policies"] });
     },
@@ -179,6 +156,11 @@ export default function Quotes() {
                 <tr key={quote.id}>
                   <td>
                     <strong>{quote.insuredName}</strong>
+                    <div>
+                      <Link className="small detail-link" to={`/quotes/${quote.id}`}>
+                        View quote details
+                      </Link>
+                    </div>
                   </td>
                   <td>
                     {quote.beneficiaries.map((beneficiary, index) => (
@@ -207,9 +189,11 @@ export default function Quotes() {
                         onRemove={() => setDeleteTarget(quote)}
                       />
                     ) : (
-                      <Link className="btn btn-small" to="/policies">
-                        Go to policies
-                      </Link>
+                      <div className="row-actions">
+                        <Link className="btn btn-small btn-primary" to="/policies">
+                          Go to policies
+                        </Link>
+                      </div>
                     )}
                   </td>
                 </tr>

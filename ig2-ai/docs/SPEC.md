@@ -331,10 +331,12 @@ Routes (client-side, `BrowserRouter`):
 | `/premium-calculator` | Standalone Premium Calculator static page (same API-backed calculator as home) | Public |
 | `/login`, `/register` | Auth forms (public only; signed-in users are redirected) | Public |
 | `/admin` | Admin portal: policy list with Pending / All / Active / Claimed filters; pending policies show a single **Activate policy** button (no dropdown) | `ADMIN` only |
-| `/quotes` | My quotes list: Edit / Delete / Confirm (choose first payment method) for drafts | `CUSTOMER` only |
+| `/quotes` | My quotes list: Edit / Delete / Confirm (choose first payment method) for drafts, with links to quote detail | `CUSTOMER` only |
 | `/quotes/new` | Multi-section quote form (product, insured, address, 1–3 beneficiaries with relationship dropdown and "+ Add beneficiary", capped at 3) | `CUSTOMER` only |
+| `/quotes/:id` | Quote detail: Personal, Address, Beneficiary (all 1–3) and Payment Information panels; drafts offer Confirm & issue (first payment method), Edit quote and Delete quote (confirmation modal); issued quotes link to their policy; unknown/unowned quotes show a not-found state | `CUSTOMER` only |
 | `/quotes/:id/edit` | Same form pre-filled for a draft quote; premium recalculated on save | `CUSTOMER` only |
-| `/policies` | My policies: record installment/bank payment, submit claim (type dropdown), view status; Pending cards show yearly premium not yet fully paid; annual/auto activation reflected live | `CUSTOMER` only |
+| `/policies` | My policies: record installment/bank payment, submit claim (type dropdown), view status, with links to policy detail; Pending cards show yearly premium not yet fully paid; annual/auto activation reflected live | `CUSTOMER` only |
+| `/policies/:id` | Policy detail: policy summary and totals, next-step guidance, original quote's personal/address/beneficiary panels, payment history and claim information; eligible policies offer Record payment / Submit claim and the same outcome modals; unknown/unowned policies show a not-found state | `CUSTOMER` only |
 | `/claims/success/:policyId` | Claim confirmation shown only when the server confirms the signed-in customer owns a `CLAIMED` policy with a submitted claim; otherwise redirects to `/policies` (and `/claims/success` also redirects to `/policies`) | `CUSTOMER` only (unauthenticated redirects to `/login`) |
 | `*` | Redirect to `/` | Public |
 
@@ -373,10 +375,14 @@ Routes (client-side, `BrowserRouter`):
 - The SPA never computes premiums itself; the server is authoritative.
 - Customer-facing guidance explains what each step does and what happens next: form fields show
   required markers, valid ranges and helper text; quote rows label the first payment method
-  and next action; policy cards show a **Next step** or **Claim status** panel; the admin
-  portal explains that activation sets cover dates without recording a payment. Saving a
-  draft quote redirects to Quotes with a factual modal confirming that the quote is still a
-  draft until confirmed.
+  and next action; quote and policy detail pages group information into labeled panels
+  (Personal, Address, Beneficiary, Payment/Policy, Payment History, Claim Information); policy
+  cards show a **Next step** or **Claim status** panel; the admin portal explains that
+  activation sets cover dates without recording a payment. Saving a draft quote redirects to
+  Quotes with a factual modal confirming that the quote is still a draft until confirmed.
+  Confirming from quote detail shows the same policy-issued modal and then links to the issued
+  policy; policy detail reuses the same payment/claim actions and server-verified claim
+  success redirect as the policies list.
 
 ### FR-9 Local development modes
 

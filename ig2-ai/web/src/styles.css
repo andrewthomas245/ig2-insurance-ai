@@ -577,9 +577,15 @@ tr:last-child td {
 .badge-cancelled,
 .badge-rejected,
 .badge-lapsed,
-.badge-expired {
+.badge-expired,
+.badge-reversed {
   background: #fdeceb;
   color: var(--danger);
+}
+
+.badge-recorded {
+  background: #d9f5e5;
+  color: var(--success);
 }
 
 .alert {
@@ -628,6 +634,7 @@ tr:last-child td {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .policy-head h3 {
@@ -636,6 +643,15 @@ tr:last-child td {
 
 .policy-head p {
   margin: 0.2rem 0 0;
+}
+
+.policy-head-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
 }
 
 .card-kicker {
@@ -669,6 +685,196 @@ tr:last-child td {
 .policy-guidance p {
   margin: 0;
   font-size: 0.92rem;
+}
+
+.detail-container {
+  width: min(1080px, 92vw);
+}
+
+.page-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+
+.detail-title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.35rem;
+}
+
+.detail-title-line h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 3.5vw, 2.4rem);
+}
+
+.detail-link {
+  font-weight: 600;
+}
+
+.detail-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.detail-panel {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 3px 14px rgba(15, 27, 45, 0.05);
+}
+
+.detail-panel-head {
+  margin: 0;
+  padding: 0.72rem 1.15rem;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.detail-panel-body {
+  padding: 0.9rem 1.15rem 1rem;
+}
+
+.detail-list {
+  margin: 0;
+}
+
+.detail-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 30%) minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+  align-items: start;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.detail-row:first-child {
+  padding-top: 0;
+}
+
+.detail-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.detail-row dt {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.detail-row dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.beneficiary-details {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.beneficiary-detail + .beneficiary-detail {
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--line);
+}
+
+.detail-subtitle {
+  margin: 0 0 0.4rem;
+  color: var(--brand-dark);
+  font-size: 0.9rem;
+}
+
+.detail-action-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+  margin-top: 1.25rem;
+}
+
+.detail-action-copy {
+  display: grid;
+  gap: 0.2rem;
+  max-width: 62ch;
+}
+
+.detail-action-copy h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.detail-action-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.detail-confirm-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.detail-confirm-controls .field {
+  min-width: 170px;
+}
+
+.detail-button-row {
+  margin-top: 0.75rem;
+}
+
+.detail-form-card {
+  margin: 1rem 0;
+  padding: 1.1rem 1.25rem;
+}
+
+.detail-form-card .inline-form {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.detail-guidance,
+.detail-actions {
+  margin-bottom: 1rem;
+}
+
+.detail-table-wrap {
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.detail-table-wrap th,
+.detail-table-wrap td {
+  padding: 0.65rem 0.85rem;
+}
+
+.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-totals {
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+}
+
+.detail-totals .detail-row:first-child {
+  padding-top: 0.55rem;
 }
 
 .calculator-result-note {
@@ -1311,5 +1517,23 @@ tr:last-child td {
 
   .faq-answer {
     padding: 0.75rem 0.85rem 0.9rem;
+  }
+
+  .detail-row {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+    padding: 0.55rem 0;
+  }
+
+  .detail-confirm-controls {
+    width: 100%;
+  }
+
+  .detail-confirm-controls .field {
+    flex: 1 1 100%;
+  }
+
+  .detail-confirm-controls .btn {
+    width: 100%;
   }
 }

@@ -13,8 +13,10 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import NewQuote from "./pages/NewQuote";
 import Policies from "./pages/Policies";
+import PolicyDetail from "./pages/PolicyDetail";
 import PremiumCalculator from "./pages/PremiumCalculator";
 import Product from "./pages/Product";
+import QuoteDetail from "./pages/QuoteDetail";
 import Quotes from "./pages/Quotes";
 import Register from "./pages/Register";
 
@@ -186,6 +188,14 @@ export default function App() {
             }
           />
           <Route
+            path="/quotes/:id"
+            element={
+              <Protected role="CUSTOMER">
+                <QuoteDetail />
+              </Protected>
+            }
+          />
+          <Route
             path="/quotes/new"
             element={
               <Protected role="CUSTOMER">
@@ -206,6 +216,14 @@ export default function App() {
             element={
               <Protected role="CUSTOMER">
                 <Policies />
+              </Protected>
+            }
+          />
+          <Route
+            path="/policies/:id"
+            element={
+              <Protected role="CUSTOMER">
+                <PolicyDetail />
               </Protected>
             }
           />

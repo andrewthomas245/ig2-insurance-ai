@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
-import type { ClaimDto, PaymentDto, PaymentMethod, PolicySummary } from "../api/types";
+import type { PolicySummary } from "../api/types";
 import Modal from "../components/Modal";
+import { ClaimForm, PaymentForm } from "../components/PolicyForms";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
+import { notClaimableNotice, paymentRecordedNotice } from "../lib/notices";
+import { getPolicyGuidance } from "../lib/policy";
 
 interface ModalContent {
   title: string;
@@ -81,33 +84,8 @@ function PolicyCard({
 }) {
   const navigate = useNavigate();
   const [action, setAction] = useState<"pay" | "claim" | null>(null);
-  const fullyPaid = policy.totalPaid >= policy.totalPremium;
-  const canPay = policy.status !== "CLAIMED" && !fullyPaid;
-  const claimable = policy.status === "ACTIVE" && policy.totalPaid >= policy.annualPremium;
-  const remainingToYear = Math.max(policy.annualPremium - policy.totalPaid, 0);
-  const remainingTotal = Math.max(policy.totalPremium - policy.totalPaid, 0);
-
-  let guidanceLabel = "Next step";
-  let guidanceText: string;
-  if (policy.status === "PENDING") {
-    guidanceText =
-      remainingToYear > 0
-        ? `Pay ${formatMoney(remainingToYear)} more toward the yearly premium to activate this policy.`
-        : "Waiting for the policy to be activated.";
-  } else if (policy.status === "ACTIVE" && !claimable) {
-    guidanceText = `The policy is Active. Pay ${formatMoney(remainingToYear)} more toward the yearly premium before submitting a claim.`;
-  } else if (policy.status === "ACTIVE" && claimable && !fullyPaid) {
-    guidanceLabel = "Claim status";
-    guidanceText = `This policy is claimable now for Permanently Disabled and Death claims. Pay ${formatMoney(remainingTotal)} more to reach the total premium and unlock Maturity claims.`;
-  } else if (policy.status === "ACTIVE") {
-    guidanceLabel = "Claim status";
-    guidanceText =
-      "Total premium paid in full. This policy is claimable now for Maturity, Permanently Disabled and Death claims.";
-  } else {
-    guidanceLabel = "Policy closed";
-    guidanceText =
-      "A claim has been submitted. The policy is closed to further payments and claims.";
-  }
+  const guidance = getPolicyGuidance(policy);
+  const { canPay, claimable } = guidance;
 
   return (
     <article className="card policy-card">
@@ -119,7 +97,14 @@ function PolicyCard({
             {policy.insuredName} · {policy.productCode}
           </p>
         </div>
-        <span className={`badge badge-${policy.status.toLowerCase()}`}>{titleCase(policy.status)}</span>
+        <div className="policy-head-side">
+          <span className={`badge badge-${policy.status.toLowerCase()}`}>
+            {titleCase(policy.status)}
+          </span>
+          <Link className="btn btn-small" to={`/policies/${policy.id}`}>
+            View details
+          </Link>
+        </div>
       </header>
 
       <div className="policy-stats">
@@ -144,8 +129,8 @@ function PolicyCard({
       </div>
 
       <div className="policy-guidance">
-        <span className="policy-guidance-label">{guidanceLabel}</span>
-        <p>{guidanceText}</p>
+        <span className="policy-guidance-label">{guidance.label}</span>
+        <p>{guidance.text}</p>
       </div>
 
       {(canPay || policy.status === "ACTIVE") && (
@@ -165,19 +150,7 @@ function PolicyCard({
               type="button"
               onClick={() => {
                 if (!claimable) {
-                  onNotify({
-                    title: "Policy not claimable yet",
-                    body: (
-                      <>
-                        <p>
-                          This policy is Active, but the yearly premium is not yet paid in full.
-                        </p>
-                        <p>
-                          The policy becomes claimable once the yearly premium is paid in full.
-                        </p>
-                      </>
-                    )
-                  });
+                  onNotify(notClaimableNotice());
                   return;
                 }
                 setAction(action === "claim" ? null : "claim");
@@ -195,58 +168,7 @@ function PolicyCard({
           onDone={(payment) => {
             setAction(null);
             onChanged();
-
-            const paidAfter = policy.totalPaid + payment.amount;
-            const remainingAfter = Math.max(policy.totalPremium - paidAfter, 0);
-            const yearlyPaid = paidAfter >= policy.annualPremium;
-            const fullyPaidAfter = paidAfter >= policy.totalPremium;
-            const activated = policy.status === "PENDING" && yearlyPaid;
-            const title = activated
-              ? "Policy active"
-              : fullyPaidAfter
-                ? "Premium paid in full"
-                : "Payment recorded";
-
-            onNotify({
-              title,
-              body: (
-                <>
-                  <p>
-                    {formatMoney(payment.amount)} was recorded by {payment.method} (reference{" "}
-                    {payment.reference}).
-                  </p>
-                  <p>
-                    Total paid: {formatMoney(paidAfter)} of {formatMoney(policy.totalPremium)}.
-                    Remaining: {formatMoney(remainingAfter)}.
-                  </p>
-                  {activated && (
-                    <p>
-                      The yearly premium is paid in full. The policy is now Active and cover dates
-                      have been set.
-                    </p>
-                  )}
-                  {yearlyPaid ? (
-                    <>
-                      <p>This policy is claimable now.</p>
-                      {fullyPaidAfter ? (
-                        <p className="modal-note">
-                          Maturity, Permanently Disabled and Death claims are available.
-                        </p>
-                      ) : (
-                        <p className="modal-note">
-                          Maturity claims require the total premium to be paid in full. Permanently
-                          Disabled and Death claims are available now.
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <p>
-                      The yearly premium is not yet paid in full. The policy is not claimable yet.
-                    </p>
-                  )}
-                </>
-              )
-            });
+            onNotify(paymentRecordedNotice(policy, payment));
           }}
         />
       )}
@@ -261,147 +183,5 @@ function PolicyCard({
         />
       )}
     </article>
-  );
-}
-
-function PaymentForm({
-  policy,
-  onDone
-}: {
-  policy: PolicySummary;
-  onDone: (payment: PaymentDto) => void;
-}) {
-  const remaining = Math.max(policy.totalPremium - policy.totalPaid, 0);
-  const minAmount = Math.min(10_000, remaining);
-  const defaultAmount = Math.min(Math.max(policy.installmentPremium, minAmount), remaining);
-  const [amount, setAmount] = useState(defaultAmount);
-  const [method, setMethod] = useState<PaymentMethod>("KBZ");
-  const [reference, setReference] = useState(() => `PAY-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
-  const amountValid = Number.isFinite(amount) && amount >= minAmount && amount <= remaining;
-
-  const pay = useMutation({
-    mutationFn: () => api.pay(policy.id, { amount: Number(amount), method, reference: reference.trim() }),
-    onSuccess: onDone
-  });
-
-  return (
-    <form
-      className="inline-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        pay.mutate();
-      }}
-    >
-      <div className="inline-form-title">
-        <strong>Record a payment</strong>
-        <span className="muted small">
-          Enter the amount paid and the bank transaction reference.
-        </span>
-      </div>
-      <label className="field">
-        <span>Payment amount (MMK)</span>
-        <input
-          type="number"
-          min={minAmount}
-          max={remaining}
-          step="0.01"
-          value={amount}
-          onChange={(event) => setAmount(Number(event.target.value))}
-          required
-        />
-        <span className="muted small">
-          Amount left: {formatMoney(remaining)}
-          {minAmount > 0 ? ` · min ${formatMoney(minAmount)}` : ""}
-        </span>
-      </label>
-      <label className="field">
-        <span>Bank / method</span>
-        <select value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
-          <option value="KBZ">KBZ</option>
-          <option value="AYA">AYA</option>
-          <option value="CB">CB</option>
-          <option value="AGD">AGD</option>
-        </select>
-      </label>
-      <label className="field">
-        <span>Reference</span>
-        <input
-          value={reference}
-          onChange={(event) => setReference(event.target.value)}
-          pattern=".*\S.*"
-          title="Reference cannot be blank"
-          required
-        />
-      </label>
-      <button
-        className="btn btn-primary"
-        type="submit"
-        disabled={pay.isPending || !amountValid || !reference.trim()}
-      >
-        {pay.isPending ? "Recording…" : "Record payment"}
-      </button>
-      {pay.error && <div className="alert alert-error">{errorMessage(pay.error)}</div>}
-    </form>
-  );
-}
-
-function ClaimForm({
-  policy,
-  onDone
-}: {
-  policy: PolicySummary;
-  onDone: (claim: ClaimDto) => void;
-}) {
-  const yearlyPaid = policy.totalPaid >= policy.annualPremium;
-  const fullyPaid = policy.totalPaid >= policy.totalPremium;
-  const claimTypes = fullyPaid
-    ? ["Maturity", "Permanently Disabled", "Death"]
-    : ["Permanently Disabled", "Death"];
-  const [claimType, setClaimType] = useState("");
-
-  const claim = useMutation({
-    mutationFn: () => api.claim(policy.id, { reason: claimType }),
-    onSuccess: onDone
-  });
-
-  return (
-    <form
-      className="inline-form claim-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        claim.mutate();
-      }}
-    >
-      <div className="inline-form-title">
-        <strong>Submit a claim</strong>
-        <span className="muted small">
-          Choose the claim type. Submitting a claim closes the policy to further changes.
-        </span>
-      </div>
-      <label className="field grow">
-        <span>Claim type</span>
-        <select required value={claimType} onChange={(event) => setClaimType(event.target.value)}>
-          <option value="" disabled>
-            Select claim type
-          </option>
-          {claimTypes.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-        <span className="muted small">
-          {!yearlyPaid
-            ? "The yearly premium must be paid in full before a claim can be submitted."
-            : fullyPaid
-              ? "Total premium paid in full: Maturity, Permanently Disabled or Death."
-              : "A claim closes the policy. Maturity requires the total premium paid in full."}
-        </span>
-      </label>
-      <button className="btn btn-primary" type="submit" disabled={claim.isPending || !claimType}>
-        {claim.isPending ? "Submitting…" : "Submit claim"}
-      </button>
-      {claim.error && <div className="alert alert-error">{errorMessage(claim.error)}</div>}
-    </form>
   );
 }
