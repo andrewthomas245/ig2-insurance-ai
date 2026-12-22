@@ -1,15 +1,18 @@
-import type { ReactNode } from "react";
-import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import type { Role } from "./api/types";
 import About from "./pages/About";
 import Admin from "./pages/Admin";
+import ApplicationProcedure from "./pages/ApplicationProcedure";
 import Claims from "./pages/Claims";
 import Contact from "./pages/Contact";
+import Faqs from "./pages/Faqs";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import NewQuote from "./pages/NewQuote";
 import Policies from "./pages/Policies";
+import PremiumCalculator from "./pages/PremiumCalculator";
 import Product from "./pages/Product";
 import Quotes from "./pages/Quotes";
 import Register from "./pages/Register";
@@ -50,6 +53,12 @@ function PublicOnly({ children }: { children: ReactNode }) {
 function NavBar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
 
   return (
     <header className="app-nav">
@@ -57,50 +66,70 @@ function NavBar() {
         <NavLink to="/" className="brand">
           IG2<span>.</span> Insurance
         </NavLink>
-        <nav className="nav-links">
-          <NavLink to="/" end>
-            Home
-          </NavLink>
-          <NavLink to="/about">About</NavLink>
-          <NavLink to="/product">Product</NavLink>
-          <NavLink to="/claims">Claims</NavLink>
-          <NavLink to="/contact">Contact</NavLink>
-          {user?.role === "CUSTOMER" && (
-            <>
-              <NavLink to="/quotes">Quotes</NavLink>
-              <NavLink to="/policies">Policies</NavLink>
-            </>
-          )}
-          {user?.role === "ADMIN" && <NavLink to="/admin">Admin</NavLink>}
-        </nav>
-        <div className="nav-user">
-          {user ? (
-            <>
-              <span className="muted">
-                {user.username}
-                {user.role === "ADMIN" ? " · Admin" : ""}
-              </span>
-              <button
-                className="btn btn-ghost"
-                type="button"
-                onClick={() => {
-                  logout();
-                  navigate("/");
-                }}
-              >
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <NavLink className="btn btn-ghost" to="/login">
-                Sign in
-              </NavLink>
-              <NavLink className="btn btn-primary" to="/register">
-                Get started
-              </NavLink>
-            </>
-          )}
+        <button
+          className="nav-toggle"
+          type="button"
+          aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+          aria-controls="primary-navigation"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+        <div
+          className={`nav-menu${menuOpen ? " open" : ""}`}
+          id="primary-navigation"
+        >
+          <nav className="nav-links">
+            <NavLink to="/" end>
+              Home
+            </NavLink>
+            <NavLink to="/about">About</NavLink>
+            <NavLink to="/product">Product</NavLink>
+            <NavLink to="/faqs">FAQs</NavLink>
+            <NavLink to="/application-procedure">Application</NavLink>
+            <NavLink to="/claims">Claims</NavLink>
+            <NavLink to="/contact">Contact</NavLink>
+            <NavLink to="/premium-calculator">Calculator</NavLink>
+            {user?.role === "CUSTOMER" && (
+              <>
+                <NavLink to="/quotes">Quotes</NavLink>
+                <NavLink to="/policies">Policies</NavLink>
+              </>
+            )}
+            {user?.role === "ADMIN" && <NavLink to="/admin">Admin</NavLink>}
+          </nav>
+          <div className="nav-user">
+            {user ? (
+              <>
+                <span className="muted">
+                  {user.username}
+                  {user.role === "ADMIN" ? " · Admin" : ""}
+                </span>
+                <button
+                  className="btn btn-ghost"
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    navigate("/");
+                  }}
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink className="btn btn-ghost" to="/login">
+                  Sign in
+                </NavLink>
+                <NavLink className="btn btn-primary" to="/register">
+                  Get started
+                </NavLink>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </header>
@@ -116,8 +145,11 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<About />} />
           <Route path="/product" element={<Product />} />
+          <Route path="/faqs" element={<Faqs />} />
+          <Route path="/application-procedure" element={<ApplicationProcedure />} />
           <Route path="/claims" element={<Claims />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/premium-calculator" element={<PremiumCalculator />} />
           <Route
             path="/login"
             element={

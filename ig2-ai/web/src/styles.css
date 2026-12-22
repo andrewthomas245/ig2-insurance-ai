@@ -88,10 +88,44 @@ code {
 }
 
 .nav-inner {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 1.25rem;
   min-height: 64px;
+}
+
+.nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  width: 42px;
+  height: 42px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.nav-toggle span {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.nav-menu {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 1rem;
 }
 
 .brand {
@@ -99,6 +133,7 @@ code {
   font-weight: 700;
   font-size: 1.15rem;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .brand span {
@@ -111,13 +146,15 @@ code {
 
 .nav-links {
   display: flex;
-  gap: 1rem;
-  margin-left: 1rem;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
 }
 
 .nav-links a {
   color: rgba(255, 255, 255, 0.78);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .nav-links a.active,
@@ -131,6 +168,7 @@ code {
   align-items: center;
   gap: 0.6rem;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .nav-user .muted {
@@ -774,6 +812,139 @@ tr:last-child td {
   white-space: nowrap;
 }
 
+.faq-intro {
+  max-width: 95ch;
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+}
+
+.faq-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.faq-item {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: "+";
+  flex: 0 0 auto;
+  color: #0066cc;
+  font-size: 1.4rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.faq-item[open] summary {
+  background: #eef5ff;
+  color: #004f9e;
+}
+
+.faq-item[open] summary::after {
+  content: "−";
+}
+
+.faq-answer {
+  padding: 0.85rem 1.1rem 1.05rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.faq-answer p,
+.faq-answer ol {
+  margin: 0;
+}
+
+.faq-answer li + li {
+  margin-top: 0.45rem;
+}
+
+.calculator-intro {
+  max-width: 95ch;
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+}
+
+.calculator-embedded {
+  position: static;
+  max-width: 560px;
+  background: #f8fafc;
+  box-shadow: none;
+}
+
+@media (max-width: 1200px) {
+  .nav-toggle {
+    display: inline-flex;
+  }
+
+  .nav-menu {
+    position: absolute;
+    top: 64px;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.9rem;
+    padding: 1rem 1.1rem 1.2rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0 0 12px 12px;
+    background: #0f1b2d;
+    box-shadow: 0 18px 30px rgba(15, 27, 45, 0.24);
+  }
+
+  .nav-menu.open {
+    display: flex;
+  }
+
+  .nav-links {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+  }
+
+  .nav-links a {
+    display: block;
+    padding: 0.55rem 0.6rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+  }
+
+  .nav-links a.active,
+  .nav-links a:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .nav-user {
+    flex-wrap: wrap;
+    margin-left: 0;
+    padding-top: 0.85rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+}
+
 @media (max-width: 900px) {
   .hero {
     grid-template-columns: 1fr;
@@ -801,10 +972,6 @@ tr:last-child td {
 
   .inline-form .btn {
     margin-top: 0;
-  }
-
-  .nav-links {
-    display: none;
   }
 }
 
@@ -834,5 +1001,13 @@ tr:last-child td {
     width: 90px;
     height: 90px;
     font-size: 16px;
+  }
+
+  .faq-item summary {
+    padding: 0.85rem;
+  }
+
+  .faq-answer {
+    padding: 0.75rem 0.85rem 0.9rem;
   }
 }
