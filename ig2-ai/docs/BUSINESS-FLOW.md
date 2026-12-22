@@ -208,6 +208,12 @@ Repeating confirm after issuance returns `409 POLICY_EXISTS` (checked first, bef
 processing is not relevant to the exception order). Confirming a deleted/foreign/unknown
 quote returns `404 NOT_FOUND`.
 
+**SPA `/quotes` table:** client-side search, Status / Payment plan filters, sortable data
+columns (Insured, Beneficiaries, Sum insured, Term, Plan, Annual premium, Status, Created;
+newest first by default) and dynamic pagination with 5 / 10 / 25 rows per page, page buttons
+and a live row-count summary. Filtering to zero rows shows a clear empty state with **Clear
+search & filters**.
+
 **SPA quote detail (`/quotes/:id`):** shows Personal, Address, Beneficiary (all 1–3) and
 Payment Information panels. A `DRAFT` quote offers **Confirm & issue** with a first payment
 method select, **Edit quote** and **Delete quote** (custom confirmation modal; deletion returns
@@ -246,7 +252,9 @@ List payments: `GET /api/policies/{id}/payments` — owner only, newest first.
 **SPA policy detail (`/policies/:id`):** shows Policy Information (status, cover dates, term,
 frequency, premiums, total paid and remaining), the next-step/claim-status guidance, the
 original quote's Personal, Address and Beneficiary panels, Payment History with totals, and
-Claim Information when a claim exists. Eligible policies expose the same **Record payment**
+Claim Information when a claim exists. The Payment History table adds client-side search,
+Status / Method filters, sortable columns (newest first by default) and pagination (5 / 10 /
+25 rows per page). Eligible policies expose the same **Record payment**
 and **Submit claim** actions as the policy card; payments refresh the detail and show the
 payment outcome modal, and claim submission redirects to `/claims/success/:policyId`. Unknown
 or unowned policies render a not-found state.
@@ -335,7 +343,11 @@ List claims: `GET /api/policies/{id}/claims` — owner only, newest first (0 or 
 ### Step 9 — Closed/terminal state
 
 Once a claim is submitted, the customer's policy is `CLAIMED` and closed to further premium
-payments and claims. There is no automatic lapse, expiry, cancellation or refund in
+payments and claims. The SPA shows **Policy closed** with the payment reason that allowed
+the claim: policy detail names the claim type, submitted date and requirement (Maturity
+requires the total premium paid in full; Death/Permanently Disabled require the yearly
+premium paid in full), and policy cards state whether the yearly and total premiums were
+paid in full. There is no automatic lapse, expiry, cancellation or refund in
 Phase 1. An admin cannot reopen a `CLAIMED` policy (`422 POLICY_CLAIMED`); there is no
 manual status override.
 

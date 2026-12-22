@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
+import type { PaymentDto } from "../api/types";
+import DataTable, { type DataTableColumn, type DataTableFilter } from "../components/DataTable";
 import Modal from "../components/Modal";
 import DetailPanel, {
   AddressInformation,
@@ -13,6 +15,77 @@ import { ClaimForm, PaymentForm } from "../components/PolicyForms";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
 import { notClaimableNotice, paymentRecordedNotice, type NoticeContent } from "../lib/notices";
 import { getPolicyGuidance } from "../lib/policy";
+
+const PAYMENT_FILTERS: DataTableFilter<PaymentDto>[] = [
+  {
+    key: "status",
+    label: "Status",
+    allLabel: "All statuses",
+    options: [
+      { value: "RECORDED", label: "Recorded" },
+      { value: "REVERSED", label: "Reversed" }
+    ],
+    predicate: (payment, value) => payment.status === value
+  },
+  {
+    key: "method",
+    label: "Method",
+    allLabel: "All methods",
+    options: ["KBZ", "AYA", "CB", "AGD"].map((method) => ({ value: method, label: method })),
+    predicate: (payment, value) => payment.method === value
+  }
+];
+
+const PAYMENT_COLUMNS: DataTableColumn<PaymentDto>[] = [
+  {
+    key: "paidAt",
+    header: "Date paid",
+    sortValue: (payment) => Date.parse(payment.paidAt),
+    render: (payment) => formatDate(payment.paidAt)
+  },
+  {
+    key: "reference",
+    header: "Reference",
+    sortValue: (payment) => payment.reference,
+    render: (payment) => payment.reference
+  },
+  {
+    key: "method",
+    header: "Method",
+    sortValue: (payment) => payment.method,
+    render: (payment) => payment.method
+  },
+  {
+    key: "status",
+    header: "Status",
+    sortValue: (payment) => titleCase(payment.status),
+    render: (payment) => (
+      <span className={`badge badge-${payment.status.toLowerCase()}`}>
+        {titleCase(payment.status)}
+      </span>
+    )
+  },
+  {
+    key: "amount",
+    header: "Amount",
+    headerClassName: "numeric",
+    cellClassName: "numeric",
+    sortValue: (payment) => payment.amount,
+    render: (payment) => formatMoney(payment.amount)
+  }
+];
+
+function paymentSearchText(payment: PaymentDto): string {
+  return [
+    payment.reference,
+    payment.method,
+    payment.status,
+    titleCase(payment.status),
+    String(payment.amount),
+    formatMoney(payment.amount),
+    formatDate(payment.paidAt)
+  ].join(" ");
+}
 
 export default function PolicyDetail() {
   const { id } = useParams<{ id: string }>();
@@ -72,7 +145,7 @@ export default function PolicyDetail() {
   }
 
   const data = policy.data;
-  const guidance = getPolicyGuidance(data);
+  const guidance = getPolicyGuidance(data, data.claims[0]);
   const { canPay, claimable } = guidance;
   const remaining = Math.max(data.totalPremium - data.totalPaid, 0);
 
@@ -206,34 +279,22 @@ export default function PolicyDetail() {
           {data.payments.length === 0 ? (
             <p className="muted">No payments recorded yet.</p>
           ) : (
-            <div className="table-wrap detail-table-wrap">
-              <table className="detail-table">
-                <thead>
-                  <tr>
-                    <th>Date paid</th>
-                    <th>Reference</th>
-                    <th>Method</th>
-                    <th>Status</th>
-                    <th className="numeric">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.payments.map((payment) => (
-                    <tr key={payment.id}>
-                      <td>{formatDate(payment.paidAt)}</td>
-                      <td>{payment.reference}</td>
-                      <td>{payment.method}</td>
-                      <td>
-                        <span className={`badge badge-${payment.status.toLowerCase()}`}>
-                          {titleCase(payment.status)}
-                        </span>
-                      </td>
-                      <td className="numeric">{formatMoney(payment.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              className="detail-data-table"
+              rows={data.payments}
+              columns={PAYMENT_COLUMNS}
+              rowKey={(payment) => payment.id}
+              getSearchText={paymentSearchText}
+              searchLabel="Search payments"
+              searchPlaceholder="Search reference, method or status…"
+              filters={PAYMENT_FILTERS}
+              initialSort={{ key: "paidAt", direction: "desc" }}
+              itemSingular="payment"
+              itemPlural="payments"
+              tableLabel="Payment history"
+              emptyFilteredTitle="No payments match your search"
+              emptyFilteredDescription="Try another reference, method, status or search term."
+            />
           )}
           <dl className="detail-list detail-totals">
             <DetailRow label="Total paid">{formatMoney(data.totalPaid)}</DetailRow>

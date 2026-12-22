@@ -3,11 +3,56 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { PaymentMethod, QuoteSummary } from "../api/types";
+import DataTable, { type DataTableColumn, type DataTableFilter } from "../components/DataTable";
 import Modal from "../components/Modal";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
 import { policyIssuedNotice } from "../lib/notices";
 
 const PAYMENT_METHODS: PaymentMethod[] = ["KBZ", "AYA", "CB", "AGD"];
+
+const QUOTE_FILTERS: DataTableFilter<QuoteSummary>[] = [
+  {
+    key: "status",
+    label: "Status",
+    allLabel: "All statuses",
+    options: [
+      { value: "DRAFT", label: "Draft" },
+      { value: "POLICY_ISSUED", label: "Policy issued" }
+    ],
+    predicate: (quote, value) => quote.status === value
+  },
+  {
+    key: "plan",
+    label: "Payment plan",
+    allLabel: "All plans",
+    options: [
+      { value: "MONTHLY", label: "Monthly" },
+      { value: "QUARTERLY", label: "Quarterly" },
+      { value: "SEMI_ANNUAL", label: "Semi-annual" },
+      { value: "ANNUAL", label: "Annual" }
+    ],
+    predicate: (quote, value) => quote.paymentFrequency === value
+  }
+];
+
+function quoteSearchText(quote: QuoteSummary): string {
+  return [
+    quote.insuredName,
+    quote.productCode === "ENDOWMENT" ? "Short-Term Endowment Life" : quote.productCode,
+    quote.productCode,
+    quote.status,
+    titleCase(quote.status),
+    quote.paymentFrequency,
+    titleCase(quote.paymentFrequency),
+    String(quote.sumInsured),
+    formatMoney(quote.sumInsured),
+    `${quote.termYears} yrs`,
+    String(quote.annualPremium),
+    formatMoney(quote.annualPremium),
+    formatDate(quote.createdAt),
+    ...quote.beneficiaries.flatMap((beneficiary) => [beneficiary.name, beneficiary.relationship])
+  ].join(" ");
+}
 
 interface ModalContent {
   title: string;
@@ -65,6 +110,103 @@ export default function Quotes() {
       setError(errorMessage(err));
     }
   });
+
+  const quoteColumns: DataTableColumn<QuoteSummary>[] = [
+    {
+      key: "insured",
+      header: "Insured",
+      sortValue: (quote) => quote.insuredName,
+      render: (quote) => (
+        <>
+          <strong>{quote.insuredName}</strong>
+          <div>
+            <Link className="small detail-link" to={`/quotes/${quote.id}`}>
+              View quote details
+            </Link>
+          </div>
+        </>
+      )
+    },
+    {
+      key: "beneficiaries",
+      header: "Beneficiaries",
+      sortValue: (quote) => quote.beneficiaries.map((beneficiary) => beneficiary.name).join(", "),
+      render: (quote) => (
+        <>
+          {quote.beneficiaries.map((beneficiary, index) => (
+            <div key={index} className="small">
+              {beneficiary.name}{" "}
+              <span className="muted">({beneficiary.relationship})</span>
+            </div>
+          ))}
+        </>
+      )
+    },
+    {
+      key: "sumInsured",
+      header: "Sum insured",
+      headerClassName: "numeric",
+      cellClassName: "numeric",
+      sortValue: (quote) => quote.sumInsured,
+      render: (quote) => formatMoney(quote.sumInsured)
+    },
+    {
+      key: "term",
+      header: "Term",
+      sortValue: (quote) => quote.termYears,
+      render: (quote) => `${quote.termYears} yrs`
+    },
+    {
+      key: "plan",
+      header: "Plan",
+      sortValue: (quote) => titleCase(quote.paymentFrequency),
+      render: (quote) => titleCase(quote.paymentFrequency)
+    },
+    {
+      key: "annualPremium",
+      header: "Annual premium",
+      headerClassName: "numeric",
+      cellClassName: "numeric",
+      sortValue: (quote) => quote.annualPremium,
+      render: (quote) => formatMoney(quote.annualPremium)
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (quote) => titleCase(quote.status),
+      render: (quote) => (
+        <span className={`badge badge-${quote.status.toLowerCase()}`}>
+          {titleCase(quote.status)}
+        </span>
+      )
+    },
+    {
+      key: "createdAt",
+      header: "Created",
+      sortValue: (quote) => Date.parse(quote.createdAt),
+      render: (quote) => formatDate(quote.createdAt)
+    },
+    {
+      key: "actions",
+      header: "Next step",
+      render: (quote) =>
+        quote.status === "DRAFT" ? (
+          <DraftQuoteActions
+            quote={quote}
+            confirming={confirm.isPending && confirm.variables?.id === quote.id}
+            removing={remove.isPending && remove.variables === quote.id}
+            onConfirm={(paymentMethod) => confirm.mutate({ id: quote.id, paymentMethod })}
+            onRemove={() => setDeleteTarget(quote)}
+          />
+        ) : (
+          <div className="row-actions">
+            <Link className="btn btn-small btn-primary" to="/policies">
+              Go to policies
+            </Link>
+          </div>
+        )
+    }
+  ];
 
   return (
     <div className="container page">
@@ -136,70 +278,22 @@ export default function Quotes() {
       )}
 
       {quotes.data && quotes.data.length > 0 && (
-        <div className="table-wrap card">
-          <table>
-            <thead>
-              <tr>
-                <th>Insured</th>
-                <th>Beneficiaries</th>
-                <th>Sum insured</th>
-                <th>Term</th>
-                <th>Plan</th>
-                <th>Annual premium</th>
-                <th>Status</th>
-                <th>Created</th>
-                <th>Next step</th>
-              </tr>
-            </thead>
-            <tbody>
-              {quotes.data.map((quote) => (
-                <tr key={quote.id}>
-                  <td>
-                    <strong>{quote.insuredName}</strong>
-                    <div>
-                      <Link className="small detail-link" to={`/quotes/${quote.id}`}>
-                        View quote details
-                      </Link>
-                    </div>
-                  </td>
-                  <td>
-                    {quote.beneficiaries.map((beneficiary, index) => (
-                      <div key={index} className="small">
-                        {beneficiary.name} <span className="muted">({beneficiary.relationship})</span>
-                      </div>
-                    ))}
-                  </td>
-                  <td>{formatMoney(quote.sumInsured)}</td>
-                  <td>{quote.termYears} yrs</td>
-                  <td>{titleCase(quote.paymentFrequency)}</td>
-                  <td>{formatMoney(quote.annualPremium)}</td>
-                  <td>
-                    <span className={`badge badge-${quote.status.toLowerCase()}`}>
-                      {titleCase(quote.status)}
-                    </span>
-                  </td>
-                  <td>{formatDate(quote.createdAt)}</td>
-                  <td>
-                    {quote.status === "DRAFT" ? (
-                      <DraftQuoteActions
-                        quote={quote}
-                        confirming={confirm.isPending && confirm.variables?.id === quote.id}
-                        removing={remove.isPending && remove.variables === quote.id}
-                        onConfirm={(paymentMethod) => confirm.mutate({ id: quote.id, paymentMethod })}
-                        onRemove={() => setDeleteTarget(quote)}
-                      />
-                    ) : (
-                      <div className="row-actions">
-                        <Link className="btn btn-small btn-primary" to="/policies">
-                          Go to policies
-                        </Link>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="card data-table-card">
+          <DataTable
+            rows={quotes.data}
+            columns={quoteColumns}
+            rowKey={(quote) => quote.id}
+            getSearchText={quoteSearchText}
+            searchLabel="Search quotes"
+            searchPlaceholder="Search insured, beneficiary, plan, status…"
+            filters={QUOTE_FILTERS}
+            initialSort={{ key: "createdAt", direction: "desc" }}
+            itemSingular="quote"
+            itemPlural="quotes"
+            tableLabel="My quotes"
+            emptyFilteredTitle="No quotes match your search"
+            emptyFilteredDescription="Try another insured name, beneficiary, plan, status or search term."
+          />
         </div>
       )}
     </div>

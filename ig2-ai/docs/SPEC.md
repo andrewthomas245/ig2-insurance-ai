@@ -331,12 +331,12 @@ Routes (client-side, `BrowserRouter`):
 | `/premium-calculator` | Standalone Premium Calculator static page (same API-backed calculator as home) | Public |
 | `/login`, `/register` | Auth forms (public only; signed-in users are redirected) | Public |
 | `/admin` | Admin portal: policy list with Pending / All / Active / Claimed filters; pending policies show a single **Activate policy** button (no dropdown) | `ADMIN` only |
-| `/quotes` | My quotes list: Edit / Delete / Confirm (choose first payment method) for drafts, with links to quote detail | `CUSTOMER` only |
+| `/quotes` | My quotes table: Edit / Delete / Confirm (choose first payment method) for drafts, with links to quote detail; dynamic search, Status/Payment plan filters, sortable columns and pagination (5/10/25 rows, default 5) | `CUSTOMER` only |
 | `/quotes/new` | Multi-section quote form (product, insured, address, 1–3 beneficiaries with relationship dropdown and "+ Add beneficiary", capped at 3) | `CUSTOMER` only |
 | `/quotes/:id` | Quote detail: Personal, Address, Beneficiary (all 1–3) and Payment Information panels; drafts offer Confirm & issue (first payment method), Edit quote and Delete quote (confirmation modal); issued quotes link to their policy; unknown/unowned quotes show a not-found state | `CUSTOMER` only |
 | `/quotes/:id/edit` | Same form pre-filled for a draft quote; premium recalculated on save | `CUSTOMER` only |
 | `/policies` | My policies: record installment/bank payment, submit claim (type dropdown), view status, with links to policy detail; Pending cards show yearly premium not yet fully paid; annual/auto activation reflected live | `CUSTOMER` only |
-| `/policies/:id` | Policy detail: policy summary and totals, next-step guidance, original quote's personal/address/beneficiary panels, payment history and claim information; eligible policies offer Record payment / Submit claim and the same outcome modals; unknown/unowned policies show a not-found state | `CUSTOMER` only |
+| `/policies/:id` | Policy detail: policy summary and totals, next-step guidance, original quote's personal/address/beneficiary panels, Payment History table (search, status/method filters, sortable columns, pagination) and claim information; eligible policies offer Record payment / Submit claim and the same outcome modals; unknown/unowned policies show a not-found state | `CUSTOMER` only |
 | `/claims/success/:policyId` | Claim confirmation shown only when the server confirms the signed-in customer owns a `CLAIMED` policy with a submitted claim; otherwise redirects to `/policies` (and `/claims/success` also redirects to `/policies`) | `CUSTOMER` only (unauthenticated redirects to `/login`) |
 | `*` | Redirect to `/` | Public |
 
@@ -372,6 +372,18 @@ Routes (client-side, `BrowserRouter`):
   unowned policies, and policies without a claim redirect to `/policies`, so refreshing a real
   confirmation still works while a guessed or fabricated success URL does not. The route is
   also protected: signed-out visitors go to `/login` and admins go to `/admin`.
+- Tables (`/quotes` and `/policies/:id` Payment History) are dynamic client-side data tables:
+  search across row content, status/plan or status/method filter selects, clickable sortable
+  column headers with `aria-sort` and ascending/descending indicators, and pagination with
+  page-size options 5 / 10 / 25 (default 5), Previous/Next, page-number buttons and a live
+  `Showing x–y of z` summary. Search, filter, sort and page-size changes reset to page 1;
+  filtered-empty rows explain the state and offer **Clear search & filters**.
+- A `CLAIMED` policy's **Policy closed** panel explains why it closed using the payment facts:
+  on policy detail it includes the claim type, submitted date and requirement (Maturity
+  requires the total premium paid in full; Death/Permanently Disabled require the yearly
+  premium paid in full), while policy cards without claim data state whether the yearly and
+  total premiums were paid in full. In every case the policy remains closed to further
+  payments and claims.
 - The SPA never computes premiums itself; the server is authoritative.
 - Customer-facing guidance explains what each step does and what happens next: form fields show
   required markers, valid ranges and helper text; quote rows label the first payment method
