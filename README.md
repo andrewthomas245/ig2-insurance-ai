@@ -5,13 +5,14 @@ A full-stack insurance application for the **IG2 short-term endowment life** pro
 
 It covers the complete policy lifecycle — premium calculation, quote creation and
 confirmation (recording the first installment and auto-activating annual plans), policy
-issuance, automatic activation when payments reach the yearly premium, admin manual status
-change, further premium payments, and claim submission — on a deterministic rate-table
-pricing engine with JWT authentication, role-based access (`CUSTOMER` / `ADMIN`) and
-owner-scoped data access. The codebase is structured as a foundation for the AI showcase
-(Spring AI tools, cited RAG, MCP server, evals) planned in Phases 2–5.
+issuance, automatic activation when payments reach the yearly premium, admin manual
+activation of pending policies, further premium payments, and claim submission — on a
+deterministic rate-table pricing engine with JWT authentication, role-based access
+(`CUSTOMER` / `ADMIN`) and owner-scoped data access. The codebase is structured as a
+foundation for the AI showcase (Spring AI tools, cited RAG, MCP server, evals) planned in
+Phases 2–5.
 
-**Status: Phase 1 complete — core domain, auth, quote → policy (first installment) → payment auto-activation → claim, with admin manual status change.**
+**Status: Phase 1 complete — core domain, auth, quote → policy (first installment) → payment auto-activation → claim, with admin manual activation of pending policies.**
 
 | Phase | Scope | State |
 |---|---|---|
@@ -111,10 +112,10 @@ Register a customer in the UI, create a quote and confirm it ("Buy Policy") with
 payment method: a policy is issued and the first installment is recorded automatically
 (annual plans start `ACTIVE` immediately; other payment frequencies start `PENDING`).
 Paying the yearly premium in full automatically activates a `PENDING` policy; an admin can
-also change any policy status manually in `/admin` (there is no approval step). Set
-`APP_ADMIN_USERNAME`, `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` to bootstrap the first admin
-in non-local environments (or sign in with `admin / admin1234` in the seeded local H2
-profile).
+also activate a pending policy manually in `/admin` (there is no approval step or status
+dropdown). Set `APP_ADMIN_USERNAME`, `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` to bootstrap
+the first admin in non-local environments (or sign in with `admin / admin1234` in the
+seeded local H2 profile).
 
 ## API
 
@@ -133,7 +134,7 @@ profile).
 | POST/GET | `/api/policies/{id}/payments` | JWT · CUSTOMER | record / list premium payments (auto-activates at yearly premium) |
 | POST/GET | `/api/policies/{id}/claims` | JWT · CUSTOMER | submit the single claim (requires `ACTIVE` + yearly premium paid; closes policy) / list |
 | GET | `/api/admin/policies` | JWT · ADMIN | list all policies (pending first) with customer details |
-| PATCH | `/api/admin/policies/{id}/status` | JWT · ADMIN | manually set policy status `PENDING` / `ACTIVE` / `CLAIMED` (the only admin mutation; replaces the legacy DB status edit) |
+| PATCH | `/api/admin/policies/{id}/status` | JWT · ADMIN | activate a policy (`{ "status": "ACTIVE" }` only; the admin portal shows a single **Activate policy** button for pending policies) |
 
 All money is `BigDecimal`; the LLM (Phase 2) never computes premiums — it calls `POST /api/products/premium`.
 Customer endpoints require `CUSTOMER`; `/api/admin/**` requires `ADMIN`; mismatches return
@@ -242,11 +243,11 @@ Last verified: **2026-12-22** (local H2 profile, Windows, JDK 21.0.13, Maven 3.9
 | End-to-end API test | register → quote → confirm (first installment) → `PENDING` → pay yearly balance → auto `ACTIVE` → claim → policy `CLAIMED`; annual first installment starts `ACTIVE` |
 | Flow-parity tests | quote edit before/after policy; first installment recorded at confirm; payments auto-activate at yearly premium and never alter an already-`ACTIVE` policy; installment minimums, balance cap, fully-paid cap; yearly-premium claim gate; single claim + `Maturity` eligibility |
 | Validation & error tests | field validation, malformed/invalid-UUID bodies, 404 unknown route, 405 wrong method, auth/duplicate registration, confirm payment-method validation, payment minimum/duplicate reference, removed `/approve` 404 |
-| Role-based access tests | `ADMIN` bootstrap + admin list + manual status change only; customer gets `403 FORBIDDEN` on `/api/admin/**`; admin gets `403` on customer endpoints; missing/invalid JWT gets `401 UNAUTHORIZED`; role injection on register stays `CUSTOMER` |
-| Admin status change tests | `PATCH /api/admin/policies/{id}/status` sets `PENDING`/`ACTIVE`/`CLAIMED`; `PENDING` clears dates, `ACTIVE` fills missing dates, `CLAIMED` preserves dates and creates no claim; payments/claims follow the resulting status; invalid/missing status and unknown ids return the standard 4xx errors |
+| Role-based access tests | `ADMIN` bootstrap + admin list + manual activation only; customer gets `403 FORBIDDEN` on `/api/admin/**`; admin gets `403` on customer endpoints; missing/invalid JWT gets `401 UNAUTHORIZED`; role injection on register stays `CUSTOMER` |
+| Admin activation tests | `PATCH /api/admin/policies/{id}/status` accepts only `{ "status": "ACTIVE" }`: fills missing dates, idempotent on active policies, rejects `PENDING`/`CLAIMED` targets with `422 STATUS_CHANGE_NOT_ALLOWED`, rejects activating a `CLAIMED` policy with `422 POLICY_CLAIMED`; validation/unknown-id errors covered |
 | Ownership regression | a second user gets 404 on another user's quote/policy/payments/claims |
-| Live API smoke (8081) | 52/52 checks: register/`401 UNAUTHORIZED` JSON (+ `WWW-Authenticate: Bearer`)/`403 FORBIDDEN` role boundaries; monthly confirm requires `{ paymentMethod }` (missing body, missing/invalid method rejected), creates `PENDING` policy + `FIRST-<policyNumber>` `KBZ` payment for `360,000`; repeat confirm `409 POLICY_EXISTS`; pending claim `422 POLICY_NOT_ACTIVE`; below-minimum `422 PAYMENT_BELOW_MINIMUM`; paying yearly balance auto-activates `ACTIVE` with dates; early `Maturity` `422 CLAIM_NOT_ELIGIBLE`; Death claim `201 SUBMITTED` → `CLAIMED`; duplicate claim `409 CLAIM_EXISTS`; payment after claim `422 POLICY_CLAIMED`; annual confirm with `AYA` immediately `ACTIVE` (`4,320,000` paid, `FIRST-` payment) and later payment leaves dates unchanged; admin list shows owner; removed `POST .../approve` → `404 NOT_FOUND`; manual status `ACTIVE` fills dates, `PENDING` clears, `CLAIMED` preserves dates and fabricates no claim; ACTIVE-but-yearly-unpaid claim `422 ANNUAL_PREMIUM_UNPAID`; status validation/404 errors; cross-user 404s; role injection stays `CUSTOMER` |
-| Admin portal browser check | `/admin` (admin) shows Pending/All/Active/Claimed tabs and per-policy **Change status** dropdown + **Update status** only — no approval button; `/quotes` draft row shows **First payment method** (`KBZ`/`AYA`/`CB`/`AGD`) + **Confirm**, confirming with `AYA` shows “Policy … issued (Pending) — first installment recorded” and quote becomes Policy Issued; `/policies` shows the pending policy with the first installment in Total paid and the yearly-premium hint; no console errors (throwaway user cleaned up, existing local data untouched) |
+| Live API smoke (8081) | 73/73 checks: register/`401 UNAUTHORIZED` JSON (+ `WWW-Authenticate: Bearer`)/`403 FORBIDDEN` role boundaries; monthly confirm requires `{ paymentMethod }` (missing body, missing/invalid method rejected), creates `PENDING` policy + `FIRST-<policyNumber>` `KBZ` payment for `360,000`; repeat confirm `409 POLICY_EXISTS`; pending claim `422 POLICY_NOT_ACTIVE`; admin list (pending first, owner details), removed `/approve` → `404 NOT_FOUND`; admin `PATCH status` accepts only `ACTIVE`: `PENDING`/`CLAIMED` targets → `422 STATUS_CHANGE_NOT_ALLOWED`, invalid/missing status/UUID validation, unknown id `404`, `PENDING → ACTIVE` fills dates, repeat activation idempotent with dates preserved, activation does not bypass `422 ANNUAL_PREMIUM_UNPAID`, activating `CLAIMED` → `422 POLICY_CLAIMED`; below-minimum `422 PAYMENT_BELOW_MINIMUM`; duplicate reference `409`; early `Maturity` `422 CLAIM_NOT_ELIGIBLE`; Death claim `201 SUBMITTED` → `CLAIMED`, duplicate `409 CLAIM_EXISTS`, payment after claim `422 POLICY_CLAIMED`; annual confirm with `AYA` immediately `ACTIVE` (`4,320,000` paid, `FIRST-` payment), payments preserve dates, full payment `43,200,000`, further payment `422 POLICY_FULLY_PAID`, `Maturity` claim `201`; separate monthly policy auto-activates on balance payment and later payments leave dates unchanged; cross-user 404s; role injection stays `CUSTOMER` |
+| Admin portal browser check | `/admin` (admin): Pending/All/Active/Claimed tabs with counts; pending cards show one **Activate policy** button and no dropdown (`select` count 0); clicked a throwaway pending policy → notice “Policy IG2-2026-3415936F activated.”, Pending count dropped, card moved to Active with cover dates `22 Dec 2026 – 22 Dec 2036`; Active and Claimed tabs show cards with zero buttons/selects; no console errors; throwaway rows cleaned up, existing `demo`/`flow3567`/`status…` data untouched (final counts: 3 pending, 0 active, 2 claimed, 5 total) |
 | Legacy local H2 upgrade | old `app_user.role` ENUM (`CUSTOMER` only) converted automatically to varchar on startup; `admin` seeded and login works |
 | IDE-equivalent run | `mvn spring-boot:run` with the `local` profile: starts, health 200, `demo` login OK |
 | Local jar run | `java -jar … --spring.profiles.active=local --server.port=8081`: health 200, `demo` and `admin` logins OK, Vite SPA on 5173 returns 200 |
@@ -265,7 +266,7 @@ known design issues:
 | `Users`, BCrypt, `WebSecurityConfigurerAdapter`, CSRF off | `AppUser`, SecurityFilterChain, stateless JWT, CSRF N/A |
 | `Addresses`/`Benificiaries` 1-1 tables keyed by quote id | `@Embeddable` address + up to 3 beneficiaries in `quote_beneficiary` |
 | `Policies`, `Payments`, `Claims` | Same legacy flow and aggregates: `PENDING → ACTIVE → CLAIMED`, first installment recorded at confirm, automatic activation when the yearly premium is paid, installment payments via KBZ/AYA/CB/AGD with caps, yearly-premium claim requirement, single claim per policy closes it |
-| Single customer role, manual `policystatus` DB edit | `CUSTOMER` / `ADMIN` roles with method security, `/api/admin/**`, and a React admin portal for the same manual status change only (no approval flow) |
+| Single customer role, manual `policystatus` DB edit | `CUSTOMER` / `ADMIN` roles with method security, `/api/admin/**`, and a React admin portal with a single **Activate policy** button for pending policies (no approval flow or status dropdown) |
 | JSF `p:wizard` screens | Multi-step React forms |
 | `ddl-auto=update`, `double` money, `java.util.Date` | Flyway, `BigDecimal`, `java.time` |
 | IDOR-prone `fetchBy*` lookups | Every repository query scoped by `user_id` |

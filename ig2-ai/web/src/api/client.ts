@@ -6,7 +6,6 @@ import type {
   PaymentDto,
   PaymentMethod,
   PolicyDetail,
-  PolicyStatus,
   PolicySummary,
   PremiumBreakdown,
   ProductInfo,
@@ -147,9 +146,9 @@ export const api = {
 
   adminPolicies: () => request<AdminPolicySummary[]>("/api/admin/policies"),
 
-  updatePolicyStatus: (id: string, status: PolicyStatus) =>
+  activatePolicy: (id: string) =>
     request<AdminPolicySummary>(`/api/admin/policies/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status })
+      body: JSON.stringify({ status: "ACTIVE" })
     })
 };

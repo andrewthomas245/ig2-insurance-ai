@@ -13,8 +13,9 @@ Confirming a quote records the first installment automatically. The policy stays
 is the yearly premium, so it starts **Active** immediately). Paying the yearly premium in
 full activates a pending policy automatically; paying installments beyond that is recorded
 on the ledger up to the total premium for the term. Phase 1 does not automatically lapse or
-expire a policy; a policy moves to **Claimed** when a claim is submitted (or when an
-administrator changes its status manually in the admin portal).
+expire a policy; a policy moves to **Claimed** when a claim is submitted. An administrator
+can activate a pending policy manually in the admin portal; a claimed policy cannot be
+reopened.
 
 ## Is the premium fixed for the whole term?
 

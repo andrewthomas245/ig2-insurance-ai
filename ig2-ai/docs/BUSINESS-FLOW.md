@@ -7,8 +7,8 @@ conditions enforced by the API and the admin portal. It is the operational compa
 
 **Scope of Phase 1:** public premium calculation, customer registration/login, quotes with
 1–3 beneficiaries, policy issuance with automatic first installment, premium payment ledger,
-legacy annual-premium activation, admin manual status change, single claim submission, and
-role/ownership enforcement. No real money moves and no AI features are involved yet.
+legacy annual-premium activation, admin manual activation of pending policies, single claim
+submission, and role/ownership enforcement. No real money moves and no AI features are involved yet.
 
 ---
 
@@ -18,7 +18,7 @@ role/ownership enforcement. No real money moves and no AI features are involved 
 |---|---|---|
 | Public visitor | no token | Read product metadata, calculate premiums, register, log in |
 | `CUSTOMER` | JWT from register/login | Own quotes, policies, payments and claims only |
-| `ADMIN` | Seeded/bootstrapped account login | List all policies and manually change any policy status |
+| `ADMIN` | Seeded/bootstrapped account login | List all policies and manually activate a pending policy |
 
 - Registration always creates a `CUSTOMER` account. Any `role` field sent in the request is
   ignored.
@@ -49,9 +49,9 @@ role/ownership enforcement. No real money moves and no AI features are involved 
 
 | Status | Effective / end dates | Payments | Claims | Typical way to reach it |
 |---|---|---|---|---|
-| `PENDING` | `null` / `null` | Allowed | Refused (`422 POLICY_NOT_ACTIVE`) | Non-annual quote confirmation; manual admin status change |
-| `ACTIVE` | Set (`effectiveDate`, `endDate = effectiveDate + termYears`) | Allowed | Allowed once yearly premium is paid (`Death` / `Permanently Disabled`); `Maturity` also needs total premium paid | Annual quote confirmation; payments reaching the yearly premium; manual admin status change |
-| `CLAIMED` | Preserved (may be set when previously Active; may be `null` if set manually from Pending) | Refused (`422 POLICY_CLAIMED`) | Refused: second claim `409 CLAIM_EXISTS`, otherwise `422 POLICY_NOT_ACTIVE` | Claim submission; manual admin status change |
+| `PENDING` | `null` / `null` | Allowed | Refused (`422 POLICY_NOT_ACTIVE`) | Non-annual quote confirmation only (no manual transition back to `PENDING`) |
+| `ACTIVE` | Set (`effectiveDate`, `endDate = effectiveDate + termYears`) | Allowed | Allowed once yearly premium is paid (`Death` / `Permanently Disabled`); `Maturity` also needs total premium paid | Annual quote confirmation; payments reaching the yearly premium; admin manual activation |
+| `CLAIMED` | Set (preserved from `ACTIVE` when the claim closed the policy) | Refused (`422 POLICY_CLAIMED`) | Refused: second claim `409 CLAIM_EXISTS`, otherwise `422 POLICY_NOT_ACTIVE` | Claim submission only; cannot be reopened (`422 POLICY_CLAIMED`) |
 
 ---
 
@@ -80,7 +80,8 @@ Confirm quote (+ payment method)                                        │
       │                                                                 │
       │                                     Admin portal /api/admin/** ◄┘
       │                                     ├─ list all policies
-      │                                     └─ manually set PENDING / ACTIVE / CLAIMED
+      │                                     └─ manually activate a PENDING policy
+      │                                        (ACTIVE only; no dropdown)
       ▼
 Policy ACTIVE + yearly premium paid
       ├─ Death / Permanently Disabled claim
@@ -235,11 +236,12 @@ more after activation (up to the total premium) never changes status or dates.
 
 List payments: `GET /api/policies/{id}/payments` — owner only, newest first.
 
-### Step 7 — Admin portal: manual status change only
+### Step 7 — Admin portal: manual activation only
 
 Admin endpoints require a valid `ADMIN` JWT. There is no approval endpoint; the admin
-flow is limited to viewing policies and changing a policy's status manually, mirroring
-the archived project's manual `policystatus` column edit.
+flow is limited to viewing policies and activating a pending policy manually, matching the
+archived project where the only staff action was moving a policy to Active (the legacy app
+did this by editing the `policystatus` column).
 
 **List policies** — `GET /api/admin/policies` → `200 AdminPolicySummary[]`:
 
@@ -247,34 +249,40 @@ the archived project's manual `policystatus` column edit.
 - each row includes policy summary fields plus `quoteId`, `ownerUsername`, `ownerEmail`,
   `totalPaid` and `totalPremium`.
 
-**Manually change status** — `PATCH /api/admin/policies/{id}/status` with body
-`{ "status": "PENDING" | "ACTIVE" | "CLAIMED" }`:
+**Activate policy** — `PATCH /api/admin/policies/{id}/status` with body
+`{ "status": "ACTIVE" }`:
 
-Any target status is accepted from any current status; the call is idempotent for the same
-status. Payments and claims are not created or deleted.
+- `ACTIVE` is the only accepted target. `PENDING` and `CLAIMED` targets → `422
+  STATUS_CHANGE_NOT_ALLOWED` (setting a policy back to Pending or closing it without a
+  claim is not supported).
+- `PENDING → ACTIVE`: sets `status = ACTIVE`; if `effectiveDate` is `null`, sets it to
+  today (UTC) with `endDate = effectiveDate + termYears`; if only `endDate` is `null`, fills
+  `endDate = effectiveDate + termYears`; existing dates are preserved.
+- `ACTIVE → ACTIVE` is idempotent and preserves existing dates.
+- `CLAIMED → ACTIVE` → `422 POLICY_CLAIMED` (a claimed policy cannot be reopened).
+- Payments and claims are not created or deleted. Activation fills dates but does not
+  bypass the legacy yearly-premium claim gate; a second claim after a real claim still
+  returns `409 CLAIM_EXISTS`.
 
-| Target status | Columns updated | Effect on customer actions |
+| Target status | Result | Effect on customer actions |
 |---|---|---|
-| `PENDING` | `status = PENDING`; `effectiveDate = null`; `endDate = null` | Payments allowed (next payment reaching the annual premium auto-activates); claims refused `422 POLICY_NOT_ACTIVE` |
-| `ACTIVE` | `status = ACTIVE`; if `effectiveDate` is `null`, set `effectiveDate = today (UTC)` and `endDate = effectiveDate + termYears`; else if only `endDate` is `null`, fill `endDate = effectiveDate + termYears`; existing dates are preserved | Payments allowed; claims allowed only once total paid ≥ `annualPremium` (one per policy, `Maturity` only if fully paid) |
-| `CLAIMED` | `status = CLAIMED`; existing effective/end dates are preserved; **no claim record is created** | Payments refused `422 POLICY_CLAIMED`; claims refused `422 POLICY_NOT_ACTIVE` (or `409 CLAIM_EXISTS` when a claim row already exists) |
+| `ACTIVE` (from `PENDING` or `ACTIVE`) | `200`, status `ACTIVE`; missing cover dates filled, existing dates preserved | Payments allowed; claims allowed only once total paid ≥ `annualPremium` (one per policy, `Maturity` only if fully paid) |
+| `PENDING` or `CLAIMED` | `422 STATUS_CHANGE_NOT_ALLOWED`; nothing changed | — |
+| `ACTIVE` (from `CLAIMED`) | `422 POLICY_CLAIMED`; nothing changed | Claimed policies remain closed to payments and claims |
 
 Additional rules:
 
-- Existing claim records still block new claims (`409 CLAIM_EXISTS`) even after moving the
-  policy back to `ACTIVE`.
-- A manually `CLAIMED` policy has no claim history entry; moving it back to `ACTIVE` or
-  `PENDING` reopens those statuses, but it still takes a normal customer claim to create a
-  `Claim` row.
+- Existing claim records still block new claims (`409 CLAIM_EXISTS`) even if the policy was
+  activated manually (`Claim` is created only by the customer claim endpoint).
 - Validation/errors: missing `status` → `400 VALIDATION_FAILED`; unknown status value or
   malformed body → `400 MALFORMED_REQUEST`; invalid UUID → `400 MALFORMED_REQUEST`; unknown
   policy → `404 NOT_FOUND`; `CUSTOMER` token → `403 FORBIDDEN`; no token → `401 UNAUTHORIZED`.
 - The removed approval path `POST /api/admin/policies/{id}/approve` returns `404 NOT_FOUND`.
 
-**SPA `/admin`:** filters Pending / All / Active / Claimed with counts; every card has a
-**Change status** dropdown (`Pending`, `Active`, `Claimed`) and **Update status** button.
-The customer/owner details, annual premium, installment premium, total paid/premium and
-cover dates are shown on each card.
+**SPA `/admin`:** filters Pending / All / Active / Claimed with counts; each `PENDING` card
+has a single **Activate policy** button (no dropdown and no other action). Active and
+Claimed cards show no button. The customer/owner details, annual premium, installment
+premium, total paid/premium and cover dates are shown on each card.
 
 ### Step 8 — Submit the single claim
 
@@ -285,7 +293,7 @@ Checks in service order:
 1. Policy exists and belongs to the customer → otherwise `404 NOT_FOUND`.
 2. A claim already exists for this policy → `409 CLAIM_EXISTS` (“one claim per policy”).
 3. Policy status is not `ACTIVE` → `422 POLICY_NOT_ACTIVE`
-   (so `PENDING` and manually `CLAIMED` policies cannot be claimed).
+   (so `PENDING` and `CLAIMED` policies cannot be claimed).
 4. Request `reason` must be one of `Death`, `Permanently Disabled`, `Maturity`
    (otherwise `400 VALIDATION_FAILED`; blank → validation).
 5. **Legacy yearly-premium gate:** `totalPaid` must be at least `annualPremium`
@@ -311,7 +319,8 @@ List claims: `GET /api/policies/{id}/claims` — owner only, newest first (0 or 
 
 Once a claim is submitted, the customer's policy is `CLAIMED` and closed to further premium
 payments and claims. There is no automatic lapse, expiry, cancellation or refund in
-Phase 1. An admin can still manually override status through the admin endpoint.
+Phase 1. An admin cannot reopen a `CLAIMED` policy (`422 POLICY_CLAIMED`); there is no
+manual status override.
 
 ---
 
@@ -321,9 +330,7 @@ Phase 1. An admin can still manually override status through the admin endpoint.
 |---|---|---|---|---|
 | — | Confirm draft quote (with `paymentMethod`) | `PENDING` | both `null` | Quote becomes `POLICY_ISSUED`; first installment `Payment` recorded; if installment ≥ annual premium → immediately `ACTIVE` with dates |
 | `PENDING` | Record payment making `totalPaid ≥ annualPremium` | `ACTIVE` | `today UTC` and `+termYears` | Legacy auto-activation |
-| any | `PATCH /api/admin/policies/{id}/status` → `PENDING` | `PENDING` | both cleared | manual admin change |
-| any | `PATCH /api/admin/policies/{id}/status` → `ACTIVE` | `ACTIVE` | fill missing dates; preserve existing | manual admin change |
-| any | `PATCH /api/admin/policies/{id}/status` → `CLAIMED` | `CLAIMED` | preserve existing | manual admin change; no claim row created |
+| `PENDING` / `ACTIVE` | `PATCH /api/admin/policies/{id}/status` → `ACTIVE` | `ACTIVE` | fill missing dates; preserve existing | manual admin activation (idempotent) |
 | `ACTIVE` | `POST /api/policies/{id}/claims` (valid) | `CLAIMED` | preserve existing | Creates `Claim` (`SUBMITTED`) |
 | `PENDING` / `ACTIVE` | Record payment below annual threshold | unchanged | unchanged | Adds `Payment` (`RECORDED`) |
 | `ACTIVE` | Record payment at/above annual threshold | unchanged | unchanged | Adds `Payment` (`RECORDED`) |
@@ -331,6 +338,9 @@ Phase 1. An admin can still manually override status through the admin endpoint.
 Not allowed by customer actions: paying on `CLAIMED`; claiming on non-`ACTIVE`; claiming
 before the yearly premium is paid; second claim; editing/deleting a quote with a policy or
 confirming a non-draft quote; paying more than the remaining total premium.
+
+Not allowed by admin activation: targeting `PENDING` or `CLAIMED` (`422
+STATUS_CHANGE_NOT_ALLOWED`); activating a `CLAIMED` policy (`422 POLICY_CLAIMED`).
 
 ---
 
@@ -362,18 +372,19 @@ invalid enum values or bad UUIDs use `400 MALFORMED_REQUEST`.
 | 405 | `METHOD_NOT_ALLOWED` | Unsupported HTTP method for an existing path |
 | 409 | `USERNAME_TAKEN`, `EMAIL_TAKEN` | Registration conflict |
 | 409 | `POLICY_EXISTS` | Confirming a quote that already has a policy |
-| 409 | `CLAIM_EXISTS` | Second claim on a policy (including after an admin status change back to `ACTIVE`) |
+| 409 | `CLAIM_EXISTS` | Second claim on a policy |
 | 409 | `DUPLICATE_REFERENCE` | Payment reference already used |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Request content type is not JSON |
 | 422 | `UNKNOWN_PRODUCT`, `NO_RATE_FOR_BAND` | Premium calculation failures |
 | 422 | `QUOTE_HAS_POLICY` | Edit/delete quote that already has a policy |
 | 422 | `QUOTE_NOT_DRAFT` | Confirm/edit/delete a non-draft quote without a policy |
-| 422 | `POLICY_CLAIMED` | Payment on a `CLAIMED` policy |
+| 422 | `POLICY_CLAIMED` | Payment on a `CLAIMED` policy, or admin activation of a `CLAIMED` policy |
 | 422 | `POLICY_FULLY_PAID` | Payment when `totalPaid >= totalPremium` |
 | 422 | `PAYMENT_BELOW_MINIMUM`, `PAYMENT_EXCEEDS_BALANCE` | Payment below/above allowed amount |
 | 422 | `ANNUAL_PREMIUM_UNPAID` | Any claim before the yearly premium is fully paid |
 | 422 | `POLICY_NOT_ACTIVE` | Claim on a non-`ACTIVE` policy |
 | 422 | `CLAIM_NOT_ELIGIBLE` | `Maturity` claim before total premium is paid in full |
+| 422 | `STATUS_CHANGE_NOT_ALLOWED` | Admin PATCH targeting `PENDING` or `CLAIMED` |
 
 ---
 
@@ -409,15 +420,15 @@ Annual path: confirm with `{ "paymentMethod": "AYA" }` and `paymentFrequency = A
 - first installment `4,320,000.00` is recorded automatically and equals the yearly premium,
   so the policy is created **`ACTIVE`** with cover dates set immediately.
 
-Manual admin status examples:
+Manual admin activation examples:
 
-- Admin changes a `PENDING` policy to `ACTIVE` via the status dropdown → dates filled;
-  customer can still pay; claims still require the yearly premium to be paid.
-- Admin changes an `ACTIVE` policy to `PENDING` → dates cleared; customer can still pay;
-  the next payment reaching the annual premium automatically activates it again.
-- Admin changes a policy to `CLAIMED` → payments blocked and claims blocked; no claim record
-  is created until the customer actually submits one after a later `ACTIVE` change and
-  yearly-premium payment.
+- Admin clicks **Activate policy** on a `PENDING` policy (or sends `{"status":"ACTIVE"}`)
+  → missing dates are filled; the customer can still pay; claims still require the yearly
+  premium to be paid.
+- Activating an already `ACTIVE` policy is idempotent and keeps its existing dates.
+- Admin requests targeting `PENDING` or `CLAIMED` → `422 STATUS_CHANGE_NOT_ALLOWED`;
+  activating a `CLAIMED` policy → `422 POLICY_CLAIMED`. Claimed policies remain closed to
+  payments and claims.
 
 ---
 
@@ -444,7 +455,7 @@ This rebuild mirrors that flow:
 | Policy creation recorded the first installment; annual first payment auto-activated with dates | Quote confirm requires a `paymentMethod`, records the first installment automatically (`FIRST-<policyNumber>`), and activates immediately with dates when the first installment ≥ annual premium |
 | Payments reaching the yearly premium auto-activated the policy and set dates | `PaymentService` records the payment and moves `PENDING → ACTIVE` (dates set) when new `totalPaid ≥ annualPremium` |
 | Claim required the yearly premium fully paid and status not `Pending`; `Maturity` only at full total | Claim requires `ACTIVE`, yearly premium fully paid (`422 ANNUAL_PREMIUM_UNPAID`), `Maturity` also total premium paid (`422 CLAIM_NOT_ELIGIBLE`), one claim per policy |
-| Manual `policies.policystatus` database edit was the only admin action | Admin portal `PATCH /api/admin/policies/{id}/status` manually sets `PENDING`/`ACTIVE`/`CLAIMED` (updating relevant date columns); no approval flow endpoint exists |
+| Manual `policies.policystatus` database edit was the only admin action | Admin portal lists all policies and activates a pending policy manually via `PATCH /api/admin/policies/{id}/status` with `{ "status": "ACTIVE" }` only (single **Activate policy** button, no dropdown, no approval flow endpoint); other targets rejected |
 
 Deliberate remaining differences:
 

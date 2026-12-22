@@ -465,7 +465,7 @@ class ApiIntegrationTest {
         assertThat(unknown.statusCode()).isEqualTo(404);
         assertThat(unknown.body()).contains("NOT_FOUND");
 
-        // The old admin approval flow is removed; manual status change is the only admin action.
+        // The old admin approval flow is removed; manual activation is the only admin action.
         HttpResponse<String> removedApprove = send("POST",
                 "/api/admin/policies/" + UUID.randomUUID() + "/approve", null, admin);
         assertThat(removedApprove.statusCode()).isEqualTo(404);
@@ -498,7 +498,7 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void adminCanManuallyChangePolicyStatus() throws Exception {
+    void adminCanOnlyActivatePolicy() throws Exception {
         String customer = register("manual");
         HttpResponse<String> created = send("POST", "/api/quotes", MONTHLY_QUOTE_JSON, customer);
         assertThat(created.statusCode()).isEqualTo(201);
@@ -508,7 +508,7 @@ class ApiIntegrationTest {
         String policyId = jsonString(issued.body(), "id");
         String path = "/api/admin/policies/" + policyId + "/status";
 
-        // Role boundary and validation for the manual status endpoint.
+        // Role boundary and validation for the activation endpoint.
         HttpResponse<String> forbidden = send("PATCH", path, "{\"status\":\"ACTIVE\"}", customer);
         assertThat(forbidden.statusCode()).isEqualTo(403);
         assertThat(forbidden.body()).contains("FORBIDDEN");
@@ -521,6 +521,12 @@ class ApiIntegrationTest {
         HttpResponse<String> missingStatus = send("PATCH", path, "{}", admin);
         assertThat(missingStatus.statusCode()).isEqualTo(400);
         assertThat(missingStatus.body()).contains("VALIDATION_FAILED");
+        HttpResponse<String> pendingTarget = send("PATCH", path, "{\"status\":\"PENDING\"}", admin);
+        assertThat(pendingTarget.statusCode()).isEqualTo(422);
+        assertThat(pendingTarget.body()).contains("STATUS_CHANGE_NOT_ALLOWED");
+        HttpResponse<String> claimedTarget = send("PATCH", path, "{\"status\":\"CLAIMED\"}", admin);
+        assertThat(claimedTarget.statusCode()).isEqualTo(422);
+        assertThat(claimedTarget.body()).contains("STATUS_CHANGE_NOT_ALLOWED");
         HttpResponse<String> badId = send("PATCH", "/api/admin/policies/not-a-uuid/status",
                 "{\"status\":\"ACTIVE\"}", admin);
         assertThat(badId.statusCode()).isEqualTo(400);
@@ -530,67 +536,39 @@ class ApiIntegrationTest {
         assertThat(unknown.statusCode()).isEqualTo(404);
         assertThat(unknown.body()).contains("NOT_FOUND");
 
-        // PENDING -> ACTIVE fills the missing cover dates.
+        // PENDING -> ACTIVE fills the missing cover dates; repeating it is idempotent.
         HttpResponse<String> active = send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin);
         assertThat(active.statusCode()).isEqualTo(200);
         assertThat(active.body()).contains("\"status\":\"ACTIVE\"");
         assertThat(active.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
+        HttpResponse<String> idempotent = send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin);
+        assertThat(idempotent.statusCode()).isEqualTo(200);
+        assertThat(idempotent.body()).contains("\"status\":\"ACTIVE\"");
+        assertThat(idempotent.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
 
-        // ACTIVE -> PENDING clears the cover dates; payments still work and claims do not.
-        HttpResponse<String> pending = send("PATCH", path, "{\"status\":\"PENDING\"}", admin);
-        assertThat(pending.statusCode()).isEqualTo(200);
-        assertThat(pending.body()).contains("\"status\":\"PENDING\"", "\"effectiveDate\":null", "\"endDate\":null");
-        assertThat(pay(policyId, "100000.00", "KBZ", customer).statusCode()).isEqualTo(201);
-        HttpResponse<String> stillPending = send("GET", "/api/policies/" + policyId, null, customer);
-        assertThat(stillPending.body()).contains("\"status\":\"PENDING\"", "\"totalPaid\":460000.00");
-        HttpResponse<String> pendingClaim = send("POST", "/api/policies/" + policyId + "/claims", """
-                {"reason":"Death"}
-                """, customer);
-        assertThat(pendingClaim.statusCode()).isEqualTo(422);
-        assertThat(pendingClaim.body()).contains("POLICY_NOT_ACTIVE");
-
-        // Manual ACTIVE sets dates; manual CLAIMED preserves dated cover and closes the policy.
-        assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin).statusCode()).isEqualTo(200);
-        HttpResponse<String> manuallyClaimed = send("PATCH", path, "{\"status\":\"CLAIMED\"}", admin);
-        assertThat(manuallyClaimed.statusCode()).isEqualTo(200);
-        assertThat(manuallyClaimed.body()).contains("\"status\":\"CLAIMED\"");
-        assertThat(manuallyClaimed.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
-        HttpResponse<String> payClaimed = pay(policyId, "10000.00", "KBZ", customer);
-        assertThat(payClaimed.statusCode()).isEqualTo(422);
-        assertThat(payClaimed.body()).contains("POLICY_CLAIMED");
-        // No claim row was fabricated: a claim attempt fails the ACTIVE gate, not CLAIM_EXISTS.
-        HttpResponse<String> claimManuallyClaimed = send("POST", "/api/policies/" + policyId + "/claims", """
-                {"reason":"Death"}
-                """, customer);
-        assertThat(claimManuallyClaimed.statusCode()).isEqualTo(422);
-        assertThat(claimManuallyClaimed.body()).contains("POLICY_NOT_ACTIVE");
-
-        // Reopening to ACTIVE still requires the yearly premium before a claim is accepted.
-        assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin).statusCode()).isEqualTo(200);
+        // Activation does not bypass the legacy yearly-premium claim gate.
         HttpResponse<String> unpaidClaim = send("POST", "/api/policies/" + policyId + "/claims", """
                 {"reason":"Death"}
                 """, customer);
         assertThat(unpaidClaim.statusCode()).isEqualTo(422);
         assertThat(unpaidClaim.body()).contains("ANNUAL_PREMIUM_UNPAID");
-        assertThat(pay(policyId, "3860000.00", "KBZ", customer).statusCode()).isEqualTo(201);
+        assertThat(pay(policyId, "3960000.00", "KBZ", customer).statusCode()).isEqualTo(201);
+        HttpResponse<String> detail = send("GET", "/api/policies/" + policyId, null, customer);
+        assertThat(detail.body()).contains("\"status\":\"ACTIVE\"", "\"totalPaid\":4320000.00");
 
+        // A real claim closes the policy; once CLAIMED it cannot be reopened by activation.
         HttpResponse<String> realClaim = send("POST", "/api/policies/" + policyId + "/claims", """
                 {"reason":"Death"}
                 """, customer);
         assertThat(realClaim.statusCode()).isEqualTo(201);
-        assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin).statusCode()).isEqualTo(200);
+        HttpResponse<String> reactivateClaimed = send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin);
+        assertThat(reactivateClaimed.statusCode()).isEqualTo(422);
+        assertThat(reactivateClaimed.body()).contains("POLICY_CLAIMED");
         HttpResponse<String> duplicateClaim = send("POST", "/api/policies/" + policyId + "/claims", """
                 {"reason":"Death"}
                 """, customer);
         assertThat(duplicateClaim.statusCode()).isEqualTo(409);
         assertThat(duplicateClaim.body()).contains("CLAIM_EXISTS");
-
-        // Same-status manual change is idempotent.
-        HttpResponse<String> idempotent = send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin);
-        assertThat(idempotent.statusCode()).isEqualTo(200);
-        assertThat(idempotent.body()).contains("\"status\":\"ACTIVE\"");
-        HttpResponse<String> detail = send("GET", "/api/policies/" + policyId, null, customer);
-        assertThat(detail.body()).contains("\"status\":\"ACTIVE\"");
     }
 
     private String adminToken() throws Exception {

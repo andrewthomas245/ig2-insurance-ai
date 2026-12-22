@@ -5,6 +5,7 @@ import com.ig2.insurance.domain.policy.Policy;
 import com.ig2.insurance.domain.policy.PolicyStatus;
 import com.ig2.insurance.domain.quote.Quote;
 import com.ig2.insurance.domain.user.AppUser;
+import com.ig2.insurance.exception.DomainException;
 import com.ig2.insurance.exception.NotFoundException;
 import com.ig2.insurance.repository.PolicyRepository;
 import org.springframework.stereotype.Service;
@@ -14,7 +15,6 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -44,37 +44,28 @@ public class AdminPolicyService {
     }
 
     /**
-     * Manual admin status change, matching the archived app's direct policystatus
-     * column edit. Any transition is allowed; only the status and relevant cover dates
-     * are changed: PENDING clears dates, ACTIVE fills missing dates, CLAIMED preserves
-     * existing dates and does not fabricate a claim record. Payments/claims then follow
-     * the resulting status and legacy yearly-premium rules.
+     * Admin activation: the only admin mutation is moving a policy to ACTIVE,
+     * mirroring the legacy flow where cover activation is the only staff action.
+     * PENDING (or already ACTIVE) policies become ACTIVE with cover dates filled when
+     * missing; CLAIMED policies cannot be reopened.
      */
     @Transactional
     public PolicyDtos.AdminPolicySummary updateStatus(UUID policyId, PolicyStatus target) {
-        Objects.requireNonNull(target, "status is required");
+        if (target != PolicyStatus.ACTIVE) {
+            throw new DomainException("STATUS_CHANGE_NOT_ALLOWED", "Admin can only set a policy to ACTIVE");
+        }
         Policy policy = requirePolicy(policyId);
-        return applyStatus(policy, target);
-    }
+        if (policy.getStatus() == PolicyStatus.CLAIMED) {
+            throw new DomainException("POLICY_CLAIMED", "A claimed policy cannot be activated");
+        }
 
-    private PolicyDtos.AdminPolicySummary applyStatus(Policy policy, PolicyStatus target) {
-        switch (target) {
-            case PENDING -> {
-                policy.setStatus(PolicyStatus.PENDING);
-                policy.setEffectiveDate(null);
-                policy.setEndDate(null);
-            }
-            case ACTIVE -> {
-                policy.setStatus(PolicyStatus.ACTIVE);
-                if (policy.getEffectiveDate() == null) {
-                    LocalDate start = LocalDate.now(ZoneOffset.UTC);
-                    policy.setEffectiveDate(start);
-                    policy.setEndDate(start.plusYears(policy.getQuote().getTermYears()));
-                } else if (policy.getEndDate() == null) {
-                    policy.setEndDate(policy.getEffectiveDate().plusYears(policy.getQuote().getTermYears()));
-                }
-            }
-            case CLAIMED -> policy.setStatus(PolicyStatus.CLAIMED);
+        policy.setStatus(PolicyStatus.ACTIVE);
+        if (policy.getEffectiveDate() == null) {
+            LocalDate start = LocalDate.now(ZoneOffset.UTC);
+            policy.setEffectiveDate(start);
+            policy.setEndDate(start.plusYears(policy.getQuote().getTermYears()));
+        } else if (policy.getEndDate() == null) {
+            policy.setEndDate(policy.getEffectiveDate().plusYears(policy.getQuote().getTermYears()));
         }
         policies.save(policy);
         return toAdminSummary(policy);

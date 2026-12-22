@@ -39,11 +39,12 @@ quote is rejected with `NO_RATE_FOR_BAND`. The application never returns a zero 
 
 - **Pending** — the quote has been confirmed and a policy number issued; cover has not
   started. Paying the yearly premium activates it automatically (an annual first
-  installment activates it at issue), and an administrator can also change the status
-  manually.
-- **Active** — cover is active; effective and end dates are set.
-- **Claimed** — a claim has been submitted or an administrator has set the status to Claimed;
-  the policy is closed to further payments and claims.
+  installment activates it at issue), and an administrator can also activate a pending
+  policy manually.
+- **Active** — cover is active; effective and end dates are set. Further payments never
+  change an active policy's status or dates.
+- **Claimed** — a claim has been submitted; the policy is closed to further payments and
+  claims and cannot be reopened by an administrator.
 
 Payments can be made as installments (for example monthly, quarterly or semi-annually) up
 to the total premium for the term, using KBZ, AYA, CB or AGD, with a minimum payment of

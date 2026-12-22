@@ -101,7 +101,7 @@ public final class PolicyDtos {
     ) {
     }
 
-    /** Admin portal manual status override; mirrors editing the legacy policy status column. */
+    /** Admin portal activation action; the only supported target is ACTIVE. */
     public record UpdatePolicyStatusRequest(
             @NotNull PolicyStatus status
     ) {

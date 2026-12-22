@@ -4,15 +4,15 @@
 
 A policy can be claimed **once**. Submitting a claim immediately moves the policy to
 **Claimed**, closes it to further claims and premium payments, and cannot be undone by the
-customer in the application (only an administrator can manually override the status in the
-admin portal). Make sure all premium payments you intend to make are recorded first.
+customer in the application; an administrator cannot reopen a **Claimed** policy. Make sure
+all premium payments you intend to make are recorded first.
 
 ## When a claim can be submitted
 
 - The policy status must be **Active** and the **yearly premium must be paid in full**.
   A pending policy or a policy with only part of the yearly premium paid cannot be claimed.
   Cover becomes Active automatically once payments reach the yearly premium (or at policy
-  issue for an annual plan, an admin can also change the status manually).
+  issue for an annual plan, and an administrator can activate a pending policy manually).
 - If the policy is not yet **Claimed**, the claim types offered are:
 
 | Claim type | When it can be chosen |
@@ -47,7 +47,8 @@ If the policy is still pending — or the yearly premium has not been paid in fu
 cannot be claimed (`POLICY_NOT_ACTIVE` / `ANNUAL_PREMIUM_UNPAID`). Partial payments toward
 the total term premium are allowed while the policy is pending or active, up to the amount
 left to pay; paying the yearly premium automatically moves a pending policy to Active and
-sets cover dates. An administrator can also change status manually in the admin portal.
+sets cover dates. An administrator can also activate a pending policy manually in the admin
+portal; a claimed policy cannot be reopened.
 
 ## Timelines
 

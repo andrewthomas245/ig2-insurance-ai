@@ -1,12 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { AdminPolicySummary, PolicyStatus } from "../api/types";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
 
 type Filter = "ALL" | PolicyStatus;
-
-const STATUS_OPTIONS: PolicyStatus[] = ["PENDING", "ACTIVE", "CLAIMED"];
 
 export default function Admin() {
   const queryClient = useQueryClient();
@@ -16,12 +14,11 @@ export default function Admin() {
 
   const policies = useQuery({ queryKey: ["adminPolicies"], queryFn: api.adminPolicies });
 
-  const updateStatus = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: PolicyStatus }) =>
-      api.updatePolicyStatus(id, status),
+  const activate = useMutation({
+    mutationFn: (id: string) => api.activatePolicy(id),
     onSuccess: (policy) => {
       setError(null);
-      setNotice(`Policy ${policy.policyNumber} status changed to ${titleCase(policy.status)}.`);
+      setNotice(`Policy ${policy.policyNumber} activated.`);
       void queryClient.invalidateQueries({ queryKey: ["adminPolicies"] });
     },
     onError: (err) => {
@@ -46,8 +43,8 @@ export default function Admin() {
         <div>
           <h1>Admin portal</h1>
           <p className="muted">
-            View all policies and manually change any policy status, mirroring the archived
-            project's manual status column edit.
+            View all policies and activate a pending policy manually. Payments and claims
+            continue the legacy flow.
           </p>
         </div>
       </div>
@@ -85,8 +82,8 @@ export default function Admin() {
           <AdminPolicyCard
             key={policy.id}
             policy={policy}
-            updating={updateStatus.isPending && updateStatus.variables?.id === policy.id}
-            onChangeStatus={(status) => updateStatus.mutate({ id: policy.id, status })}
+            updating={activate.isPending && activate.variables === policy.id}
+            onActivate={() => activate.mutate(policy.id)}
           />
         ))}
       </div>
@@ -97,18 +94,12 @@ export default function Admin() {
 function AdminPolicyCard({
   policy,
   updating,
-  onChangeStatus
+  onActivate
 }: {
   policy: AdminPolicySummary;
   updating: boolean;
-  onChangeStatus: (status: PolicyStatus) => void;
+  onActivate: () => void;
 }) {
-  const [selectedStatus, setSelectedStatus] = useState<PolicyStatus>(policy.status);
-
-  useEffect(() => {
-    setSelectedStatus(policy.status);
-  }, [policy.status]);
-
   return (
     <article className="card policy-card">
       <header className="policy-head">
@@ -149,34 +140,19 @@ function AdminPolicyCard({
       </div>
 
       <div className="actions admin-actions">
-        <div className="status-editor">
-          <label className="muted small" htmlFor={`status-${policy.id}`}>
-            Change status
-          </label>
-          <select
-            id={`status-${policy.id}`}
-            value={selectedStatus}
-            disabled={updating}
-            onChange={(event) => setSelectedStatus(event.target.value as PolicyStatus)}
-          >
-            {STATUS_OPTIONS.map((status) => (
-              <option key={status} value={status}>
-                {titleCase(status)}
-              </option>
-            ))}
-          </select>
+        {policy.status === "PENDING" && (
           <button
-            className="btn btn-small btn-ghost"
+            className="btn btn-small btn-primary"
             type="button"
-            disabled={updating || selectedStatus === policy.status}
-            onClick={() => onChangeStatus(selectedStatus)}
+            disabled={updating}
+            onClick={onActivate}
           >
-            {updating ? "Updating…" : "Update status"}
+            {updating ? "Activating…" : "Activate policy"}
           </button>
-        </div>
+        )}
         <span className="muted small">
           {policy.status === "PENDING"
-            ? "Pending — cover activates once the yearly premium is paid."
+            ? "Pending — activate manually or wait for the yearly premium payment."
             : policy.status === "ACTIVE"
               ? "Active — cover dates set."
               : "Claimed — closed to further payments and claims."}

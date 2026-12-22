@@ -10,20 +10,21 @@ Status legend: ✅ done · 🔄 in progress · ⏳ planned
 - [x] Deterministic `PremiumCalculator` with unit tests
 - [x] JWT register/login/me
 - [x] Quote create/edit/list/get/delete/confirm with ownership checks and 1–3 beneficiaries
-- [x] Policy list/detail, legacy issuance (first installment at confirm, annual auto-activation), installment payment ledger (KBZ/AYA/CB/AGD, caps) with yearly-premium auto-activation, and admin manual status change only (`PENDING`/`ACTIVE`/`CLAIMED`)
-- [x] `CUSTOMER` / `ADMIN` roles, Spring Security role rules, admin portal to list policies and manually change any policy status
+- [x] Policy list/detail, legacy issuance (first installment at confirm, annual auto-activation), installment payment ledger (KBZ/AYA/CB/AGD, caps) with yearly-premium auto-activation, and admin manual activation only (`{ "status": "ACTIVE" }`; no PENDING/CLAIMED targets)
+- [x] `CUSTOMER` / `ADMIN` roles, Spring Security role rules, admin portal to list policies and activate a pending policy with a single **Activate policy** button (no dropdown)
 - [x] Single claim per policy (Death / Permanently Disabled / Maturity); requires active policy + yearly premium paid; policy becomes `CLAIMED`
 - [x] React 19 SPA: calculator, auth, quotes, new quote, policies, admin portal
 - [x] Dockerfile, Cloud Run manifest, GH Actions CI/deploy, Dependabot
 - [x] Testcontainers smoke test (Flyway + Hibernate validate)
 - [x] End-to-end integration test: register → quote → confirm (first installment) → pay yearly premium → auto-activate → claim
-- [x] Ownership regression test (cross-user access returns 404), role/RBAC tests (403/401), and admin manual status change test
+- [x] Ownership regression test (cross-user access returns 404), role/RBAC tests (403/401), and admin manual activation test
 - [x] H2 `local` profile for no-Docker development (seeded rates + `demo` customer + `admin`)
 - [x] IntelliJ/Eclipse run instructions, devtools hot reload, `web/.env.local`
 
 **Acceptance:** `mvnw verify` green; SPA builds; a user can register → quote → confirm
 (first installment) → pay the yearly premium to activate → claim against Postgres, Neon, or
-the H2 `local` profile; an admin can manually change policy status (no approval flow).
+the H2 `local` profile; an admin can click **Activate policy** on a pending policy (no
+dropdown, no approval flow).
 
 ## Phase 2 — AI tools + RAG ⏳
 
