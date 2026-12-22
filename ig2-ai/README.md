@@ -13,7 +13,9 @@ reusing its insurance domain while replacing the stack and adding an AI showcase
 | 4 | Claim document intake (R2 + extraction) | ⏳ |
 | 5 | Evals, observability, hardening | ⏳ |
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+See [`docs/SPEC.md`](docs/SPEC.md) for the functional/API specification, and
+[`docs/ROADMAP.md`](docs/ROADMAP.md) / [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for
+the plan and design.
 
 ## Stack
 
@@ -31,14 +33,46 @@ ig2-ai/
   backend/        Spring Boot API (Maven, Dockerfile)
   web/            React SPA (Vite)
   infra/          Cloud Run manifest, env examples
-  docs/           architecture, roadmap, AI design, ADRs, RAG corpus, evals
+  docs/           spec, architecture, roadmap, AI design, ADRs, RAG corpus, evals
   .github/        CI + deploy workflows
 ```
 
 ## Quickstart
 
-Prerequisites: JDK 21, Node 22+. Docker is optional — use the H2 profile below if you don't
-have Postgres.
+Prerequisites: JDK 21, Node 22+. Docker is optional — use the H2 `local` profile below if
+you don't have Postgres.
+
+### Run locally without Docker (H2, port 8081 — the usual local setup)
+
+Port 8080 on this machine is used by another app, so this project runs on **8081**.
+
+```powershell
+# 1. API (H2 file at backend/.data, seeded rates + demo user)
+cd ig2-ai\backend
+.\mvnw.cmd -DskipTests package
+java -jar target\ig2-insurance-ai-0.1.0-SNAPSHOT.jar --spring.profiles.active=local --server.port=8081
+
+# 2. Web (new terminal)
+cd ig2-ai\web
+npm install
+$env:VITE_API_BASE="http://localhost:8081"
+npm run dev
+```
+
+Or run `InsuranceApplication` from IntelliJ/Eclipse with the `local` profile (see
+[Run from IntelliJ](#run-from-intellij-normal-development)).
+
+- App: **http://localhost:5173** (or http://127.0.0.1:5173)
+- API: **http://localhost:8081** · Swagger: http://localhost:8081/swagger-ui.html
+- Demo account: **demo / demo1234**
+- Data is stored in `backend/.data/` (delete that folder while the app is stopped to reset).
+- Flyway is disabled in this profile; the app seeds the same `premium_rate` rows and demo
+  user. Production still uses Postgres + Flyway; H2 is only used when `local` is active.
+- `web/.env.local` (git-ignored) already sets `VITE_API_BASE=http://localhost:8081` for
+  local dev; if you don't create it, set the variable in the shell as shown above.
+  Without `VITE_API_BASE`, the Vite dev proxy targets port 8080.
+
+### Run with Docker + Postgres
 
 ```bash
 # 1. Database
@@ -54,24 +88,9 @@ npm install
 npm run dev
 ```
 
-### No Docker? Run the local H2 profile
-
-```bash
-cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
-# or with a built jar:
-java -jar target/ig2-insurance-ai-0.1.0-SNAPSHOT.jar --spring.profiles.active=local
-```
-
-- Demo account: **demo / demo1234**
-- Data is stored in `backend/.data/` (delete that folder to reset).
-- Flyway is disabled in this profile; the app seeds the same `premium_rate` rows and demo user.
-- Production still uses Postgres + Flyway; H2 is only used when `local` is active.
-- If port 8080 is already taken, add `--server.port=8081` and start Vite with
-  `VITE_API_BASE=http://localhost:8081`.
-
-Defaults match `docker-compose.yml` (`ig2/ig2@localhost:5432/ig2`). Override with
-`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `APP_JWT_SECRET` (32+ chars).
+Default Postgres settings match `docker-compose.yml` (`ig2/ig2@localhost:5432/ig2`).
+Override with `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `APP_JWT_SECRET`
+(32+ chars).
 
 Register a user in the UI, then create a quote and confirm it.
 
@@ -176,6 +195,8 @@ Actions and push to GHCR (Cloud Build bills separately); keep static assets on P
 
 ## Verified locally
 
+Last verified: **2026-12-22** (local H2 profile, Windows, JDK 21.0.13, Maven 3.9.11).
+
 | Check | Result |
 |---|---|
 | `backend/mvnw.cmd verify` | 7 tests, 1 skipped (Docker-gated Postgres smoke test) |
@@ -183,6 +204,7 @@ Actions and push to GHCR (Cloud Build bills separately); keep static assets on P
 | End-to-end API test | register → quote → confirm → pay → activate → claim |
 | Ownership regression | a second user gets 404 on another user's quote |
 | IDE-equivalent run | `mvn spring-boot:run` with the `local` profile: starts, health 200, `demo` login OK |
+| Local jar run | `java -jar … --spring.profiles.active=local --server.port=8081`: health 200, SPA + API reachable |
 
 The Postgres/Flyway schema check runs in CI via Testcontainers (`ApplicationSmokeTest`).
 
@@ -201,4 +223,5 @@ The Postgres/Flyway schema check runs in CI via Testcontainers (`ApplicationSmok
 ## Next
 
 Phase 2 adds `spring-ai` tools, pgvector RAG with citations, and the MCP endpoint. See
-[`docs/AI-DESIGN.md`](docs/AI-DESIGN.md).
+[`docs/SPEC.md`](docs/SPEC.md) for what Phase 1 delivers and
+[`docs/AI-DESIGN.md`](docs/AI-DESIGN.md) for the AI design.

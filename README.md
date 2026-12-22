@@ -10,5 +10,6 @@ The modern rebuild lives in [`ig2-ai/`](ig2-ai/README.md):
 - React 19 + Vite SPA, JWT API, ownership-scoped queries
 - Roadmap for AI tools, cited RAG, MCP server and evals
 
-Start with [`ig2-ai/README.md`](ig2-ai/README.md) and
+Start with [`ig2-ai/README.md`](ig2-ai/README.md), the Phase 1 specification in
+[`ig2-ai/docs/SPEC.md`](ig2-ai/docs/SPEC.md), and
 [`ig2-ai/docs/ARCHITECTURE.md`](ig2-ai/docs/ARCHITECTURE.md).
