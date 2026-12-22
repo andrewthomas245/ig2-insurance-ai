@@ -2,11 +2,15 @@ import type { ReactNode } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import type { Role } from "./api/types";
+import About from "./pages/About";
 import Admin from "./pages/Admin";
+import Claims from "./pages/Claims";
+import Contact from "./pages/Contact";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import NewQuote from "./pages/NewQuote";
 import Policies from "./pages/Policies";
+import Product from "./pages/Product";
 import Quotes from "./pages/Quotes";
 import Register from "./pages/Register";
 
@@ -57,6 +61,10 @@ function NavBar() {
           <NavLink to="/" end>
             Home
           </NavLink>
+          <NavLink to="/about">About</NavLink>
+          <NavLink to="/product">Product</NavLink>
+          <NavLink to="/claims">Claims</NavLink>
+          <NavLink to="/contact">Contact</NavLink>
           {user?.role === "CUSTOMER" && (
             <>
               <NavLink to="/quotes">Quotes</NavLink>
@@ -106,6 +114,10 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/product" element={<Product />} />
+          <Route path="/claims" element={<Claims />} />
+          <Route path="/contact" element={<Contact />} />
           <Route
             path="/login"
             element={

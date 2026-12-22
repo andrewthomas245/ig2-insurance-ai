@@ -322,6 +322,10 @@ Routes (client-side, `BrowserRouter`):
 | Route | Page | Access |
 |---|---|---|
 | `/` | Premium calculator + product info | Public |
+| `/about` | About Our Company static page | Public |
+| `/product` | Short Term Endowment Life Insurance static product page | Public |
+| `/claims` | Claim Procedures static page | Public |
+| `/contact` | Contact Us static page | Public |
 | `/login`, `/register` | Auth forms (public only; signed-in users are redirected) | Public |
 | `/admin` | Admin portal: policy list with Pending / All / Active / Claimed filters; pending policies show a single **Activate policy** button (no dropdown) | `ADMIN` only |
 | `/quotes` | My quotes list: Edit / Delete / Confirm (choose first payment method) for drafts | `CUSTOMER` only |
@@ -331,7 +335,8 @@ Routes (client-side, `BrowserRouter`):
 | `*` | Redirect to `/` | Public |
 
 - Login redirects `ADMIN` to `/admin` and `CUSTOMER` to `/quotes`; the nav bar is role-aware
-  and the route guard redirects a signed-in user who opens the other role's page.
+  and exposes the public static pages (`About`, `Product`, `Claims`, `Contact`) to every
+  visitor. The route guard redirects a signed-in user who opens the other role's page.
 - Signed-in users cannot open `/login` or `/register`: both routes redirect to the role home
   (`/admin` for `ADMIN`, `/quotes` for `CUSTOMER`). On the home hero, the **Create an account**
   CTA is shown only to signed-out visitors; signed-in users see a role-specific shortcut
