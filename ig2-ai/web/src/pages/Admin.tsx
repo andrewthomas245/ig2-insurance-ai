@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import type { AdminPolicySummary, PolicyStatus } from "../api/types";
 import Modal from "../components/Modal";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
+import { getPolicyGuidance } from "../lib/policy";
 
 type Filter = "ALL" | PolicyStatus;
 
@@ -133,21 +134,8 @@ function AdminPolicyCard({
   updating: boolean;
   onActivate: () => void;
 }) {
-  const guidance =
-    policy.status === "PENDING"
-      ? {
-          label: "Next step",
-          text: "Review the policy and activate it, or wait for the customer to pay the yearly premium in full."
-        }
-      : policy.status === "ACTIVE"
-        ? {
-            label: "Policy status",
-            text: "Active — cover dates are set. The customer can record payments and submit a claim once the yearly premium is paid in full."
-          }
-        : {
-            label: "Policy status",
-            text: "Claimed — the policy is closed to further payments and claims."
-          };
+  const guidance = getPolicyGuidance(policy);
+  const label = policy.status === "PENDING" ? guidance.label : "Policy status";
 
   return (
     <article className="card policy-card">
@@ -192,8 +180,11 @@ function AdminPolicyCard({
       </div>
 
       <div className="policy-guidance">
-        <span className="policy-guidance-label">{guidance.label}</span>
+        <span className="policy-guidance-label">{label}</span>
         <p>{guidance.text}</p>
+        <p className="policy-guidance-why">
+          <strong>Why:</strong> {guidance.why}
+        </p>
       </div>
 
       {policy.status === "PENDING" && (

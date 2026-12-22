@@ -131,6 +131,9 @@ function PolicyCard({
       <div className="policy-guidance">
         <span className="policy-guidance-label">{guidance.label}</span>
         <p>{guidance.text}</p>
+        <p className="policy-guidance-why">
+          <strong>Why:</strong> {guidance.why}
+        </p>
       </div>
 
       {(canPay || policy.status === "ACTIVE") && (

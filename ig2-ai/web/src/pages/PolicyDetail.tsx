@@ -177,6 +177,9 @@ export default function PolicyDetail() {
       <div className="policy-guidance detail-guidance">
         <span className="policy-guidance-label">{guidance.label}</span>
         <p>{guidance.text}</p>
+        <p className="policy-guidance-why">
+          <strong>Why:</strong> {guidance.why}
+        </p>
       </div>
 
       {(canPay || data.status === "ACTIVE") && (

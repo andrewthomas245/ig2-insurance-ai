@@ -250,7 +250,8 @@ more after activation (up to the total premium) never changes status or dates.
 List payments: `GET /api/policies/{id}/payments` — owner only, newest first.
 
 **SPA policy detail (`/policies/:id`):** shows Policy Information (status, cover dates, term,
-frequency, premiums, total paid and remaining), the next-step/claim-status guidance, the
+frequency, premiums, total paid and remaining), the next-step/claim-status guidance with a
+plain-language **Why** explanation derived from the plan and recorded payments, the
 original quote's Personal, Address and Beneficiary panels, Payment History with totals, and
 Claim Information when a claim exists. The Payment History table adds client-side search,
 Status / Method filters, sortable columns (newest first by default) and pagination (5 / 10 /

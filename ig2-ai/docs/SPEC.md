@@ -394,8 +394,13 @@ Routes (client-side, `BrowserRouter`):
   required markers, valid ranges and helper text; quote rows label the first payment method
   and next action; quote and policy detail pages group information into labeled panels
   (Personal, Address, Beneficiary, Payment/Policy, Payment History, Claim Information); policy
-  cards show a **Next step** or **Claim status** panel; the admin portal explains that
-  activation sets cover dates without recording a payment. Saving a draft quote redirects to
+  cards show a **Next step** or **Claim status** panel (or **Policy closed** when claimed); every
+  guidance panel adds a plain-language **Why** paragraph explaining the status from the
+  recorded plan/payment facts — e.g. an Annual plan's first installment equals the yearly
+  premium so the policy becomes active immediately, while a non-annual first installment only
+  covers part of the yearly premium; the admin portal uses the same shared guidance under
+  **Next step** / **Policy status** and explains that activation sets cover dates without
+  recording a payment. Saving a draft quote redirects to
   Quotes with a factual modal confirming that the quote is still a draft until confirmed.
   Confirming from quote detail shows the same policy-issued modal and then links to the issued
   policy; policy detail reuses the same payment/claim actions and server-verified claim
