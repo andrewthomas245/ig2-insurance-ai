@@ -3,6 +3,8 @@ package com.ig2.insurance.service;
 import com.ig2.insurance.api.dto.PolicyDtos;
 import com.ig2.insurance.domain.claim.Claim;
 import com.ig2.insurance.domain.payment.Payment;
+import com.ig2.insurance.domain.payment.PaymentMethod;
+import com.ig2.insurance.domain.payment.PaymentStatus;
 import com.ig2.insurance.domain.policy.Policy;
 import com.ig2.insurance.domain.policy.PolicyStatus;
 import com.ig2.insurance.domain.quote.Quote;
@@ -18,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.Year;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -47,7 +51,7 @@ public class PolicyService {
     }
 
     @Transactional
-    public PolicyDtos.PolicySummary issue(UUID quoteId) {
+    public PolicyDtos.PolicySummary issue(UUID quoteId, PaymentMethod firstPaymentMethod) {
         Quote quote = quoteService.requireOwned(quoteId);
         if (policies.existsByQuoteId(quoteId)) {
             throw new ConflictException("POLICY_EXISTS", "There is a policy already created with this quote");
@@ -66,8 +70,38 @@ public class PolicyService {
         policy.setAnnualPremium(quote.getAnnualPremium());
         policies.save(policy);
 
+        // Legacy createPolicy rule: the first installment is recorded with the policy.
+        // Paying at least the full yearly premium (an annual plan) activates cover immediately.
+        BigDecimal firstPaymentAmount = quote.getInstallmentPremium();
+        Payment firstPayment = new Payment();
+        firstPayment.setPolicy(policy);
+        firstPayment.setAmount(firstPaymentAmount);
+        firstPayment.setMethod(firstPaymentMethod);
+        firstPayment.setStatus(PaymentStatus.RECORDED);
+        firstPayment.setReference("FIRST-" + policy.getPolicyNumber());
+        firstPayment.setPaidAt(Instant.now());
+        payments.save(firstPayment);
+
+        if (firstPaymentAmount.compareTo(policy.getAnnualPremium()) >= 0) {
+            activate(policy);
+        }
+
         quote.setStatus(QuoteStatus.POLICY_ISSUED);
-        return toSummary(policy, BigDecimal.ZERO);
+        return toSummary(policy, firstPaymentAmount);
+    }
+
+    /**
+     * Legacy activation rule: cover starts when total paid reaches the yearly premium.
+     * Used at policy creation (annual first installment) and when later payments cross
+     * the yearly threshold while the policy is PENDING.
+     */
+    @Transactional
+    public void activate(Policy policy) {
+        LocalDate start = LocalDate.now(ZoneOffset.UTC);
+        policy.setStatus(PolicyStatus.ACTIVE);
+        policy.setEffectiveDate(start);
+        policy.setEndDate(start.plusYears(policy.getQuote().getTermYears()));
+        policies.save(policy);
     }
 
     public List<PolicyDtos.PolicySummary> list() {

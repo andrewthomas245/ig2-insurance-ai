@@ -30,8 +30,8 @@ export default function Login() {
       <div className="card auth-card">
         <h1>Welcome back</h1>
         <p className="muted">
-          Sign in to manage quotes, policies and claims, or to review pending policies in the
-          admin portal.
+          Sign in to manage quotes, policies and claims, or to change policy status manually in
+          the admin portal.
         </p>
         <form onSubmit={submit} className="stack">
           <label className="field">

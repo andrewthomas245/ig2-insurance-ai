@@ -7,7 +7,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,11 +28,6 @@ public class AdminController {
     @GetMapping("/policies")
     public List<PolicyDtos.AdminPolicySummary> policies() {
         return adminPolicyService.listPolicies();
-    }
-
-    @PostMapping("/policies/{id}/approve")
-    public PolicyDtos.AdminPolicySummary approve(@PathVariable UUID id) {
-        return adminPolicyService.approve(id);
     }
 
     @PatchMapping("/policies/{id}/status")

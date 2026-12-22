@@ -61,7 +61,8 @@ public class QuoteController {
 
     @PostMapping("/{id}/confirm")
     @ResponseStatus(HttpStatus.CREATED)
-    public PolicyDtos.PolicySummary confirm(@PathVariable UUID id) {
-        return policyService.issue(id);
+    public PolicyDtos.PolicySummary confirm(@PathVariable UUID id,
+                                             @Valid @RequestBody QuoteDtos.ConfirmRequest request) {
+        return policyService.issue(id, request.paymentMethod());
     }
 }

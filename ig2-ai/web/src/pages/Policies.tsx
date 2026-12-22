@@ -22,8 +22,9 @@ export default function Policies() {
         <div>
           <h1>Policies</h1>
           <p className="muted">
-            A policy starts Pending and activates after an administrator approves it. Premiums can
-            be recorded before or after approval.
+            A policy starts Pending. Paying the yearly premium in full activates it automatically;
+            an annual first installment activates it immediately. An administrator can also change
+            the status manually.
           </p>
         </div>
         <Link className="btn btn-ghost" to="/quotes">
@@ -57,7 +58,7 @@ export default function Policies() {
 function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (message: string) => void }) {
   const [action, setAction] = useState<"pay" | "claim" | null>(null);
   const fullyPaid = policy.totalPaid >= policy.totalPremium;
-  const canPay = (policy.status === "PENDING" || policy.status === "ACTIVE") && !fullyPaid;
+  const canPay = policy.status !== "CLAIMED" && !fullyPaid;
 
   return (
     <article className="card policy-card">
@@ -109,7 +110,7 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
           <span className="muted small">Policy claimed — closed to further payments.</span>
         )}
         {policy.status === "PENDING" && (
-          <span className="muted small">Pending — awaiting administrator approval.</span>
+          <span className="muted small">Pending — yearly premium not yet fully paid.</span>
         )}
         {policy.status === "ACTIVE" && (
           <button
@@ -214,6 +215,7 @@ function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => 
 }
 
 function ClaimForm({ policy, onDone }: { policy: PolicySummary; onDone: () => void }) {
+  const yearlyPaid = policy.totalPaid >= policy.annualPremium;
   const fullyPaid = policy.totalPaid >= policy.totalPremium;
   const claimTypes = fullyPaid
     ? ["Maturity", "Permanently Disabled", "Death"]
@@ -246,9 +248,11 @@ function ClaimForm({ policy, onDone }: { policy: PolicySummary; onDone: () => vo
           ))}
         </select>
         <span className="muted small">
-          {fullyPaid
-            ? "Total premium paid in full: Maturity, Permanently Disabled or Death."
-            : "A claim closes the policy. Maturity requires the total premium paid in full."}
+          {!yearlyPaid
+            ? "The yearly premium must be paid in full before a claim can be submitted."
+            : fullyPaid
+              ? "Total premium paid in full: Maturity, Permanently Disabled or Death."
+              : "A claim closes the policy. Maturity requires the total premium paid in full."}
         </span>
       </label>
       <button className="btn btn-primary" type="submit" disabled={claim.isPending || !claimType}>

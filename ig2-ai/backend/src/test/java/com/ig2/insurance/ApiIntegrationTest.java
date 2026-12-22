@@ -36,7 +36,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 )
 class ApiIntegrationTest {
 
-    private static final String QUOTE_JSON = quoteJson("""
+    private static final String QUOTE_JSON = quoteJson("ANNUAL", """
+            [
+              {
+                "name": "Test Beneficiary",
+                "gender": "FEMALE",
+                "nrc": "12/XYZ(N)123456",
+                "relationship": "Spouse",
+                "phone": "+959111111111",
+                "address": "Yangon"
+              },
+              {
+                "name": "Second Beneficiary",
+                "relationship": "Child"
+              },
+              {
+                "name": "Third Beneficiary",
+                "gender": "MALE",
+                "relationship": "Parent"
+              }
+            ]
+            """);
+
+    private static final String MONTHLY_QUOTE_JSON = monthlyQuoteJson("""
             [
               {
                 "name": "Test Beneficiary",
@@ -59,12 +81,20 @@ class ApiIntegrationTest {
             """);
 
     private static String quoteJson(String beneficiaries) {
+        return quoteJson("ANNUAL", beneficiaries);
+    }
+
+    private static String monthlyQuoteJson(String beneficiaries) {
+        return quoteJson("MONTHLY", beneficiaries);
+    }
+
+    private static String quoteJson(String paymentFrequency, String beneficiaries) {
         return """
                 {
                   "productCode": "ENDOWMENT",
                   "sumInsured": 50000000,
                   "termYears": 10,
-                  "paymentFrequency": "ANNUAL",
+                  "paymentFrequency": "%s",
                   "insuredName": "Test User",
                   "gender": "MALE",
                   "dateOfBirth": "1996-01-01",
@@ -79,7 +109,7 @@ class ApiIntegrationTest {
                   },
                   "beneficiaries": %s
                 }
-                """.formatted(beneficiaries);
+                """.formatted(paymentFrequency, beneficiaries);
     }
 
     @Value("${local.server.port}")
@@ -107,7 +137,7 @@ class ApiIntegrationTest {
     void fullQuoteToClaimFlow() throws Exception {
         String token = register("flow");
 
-        HttpResponse<String> quote = send("POST", "/api/quotes", QUOTE_JSON, token);
+        HttpResponse<String> quote = send("POST", "/api/quotes", MONTHLY_QUOTE_JSON, token);
         assertThat(quote.statusCode()).isEqualTo(201);
         assertThat(quote.body()).contains("\"beneficiaries\":[");
         assertThat(quote.body()).contains("\"name\":\"Test Beneficiary\"", "\"relationship\":\"Spouse\"");
@@ -115,35 +145,27 @@ class ApiIntegrationTest {
         assertThat(quote.body()).contains("\"name\":\"Third Beneficiary\"", "\"relationship\":\"Parent\"");
         String quoteId = jsonString(quote.body(), "id");
 
-        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, token);
+        // Confirming records the first installment (monthly premium) and keeps the policy PENDING.
+        HttpResponse<String> policy = confirm(quoteId, "KBZ", token);
         assertThat(policy.statusCode()).isEqualTo(201);
-        assertThat(policy.body()).contains("\"status\":\"PENDING\"");
+        assertThat(policy.body()).contains("\"status\":\"PENDING\"", "\"totalPaid\":360000.00");
+        assertThat(policy.body()).contains("\"effectiveDate\":null", "\"endDate\":null");
         String policyId = jsonString(policy.body(), "id");
         String policyNumber = jsonString(policy.body(), "policyNumber");
 
-        HttpResponse<String> payment = send("POST", "/api/policies/" + policyId + "/payments", """
-                {"amount":4320000.00,"method":"KBZ","reference":"PAY-%s"}
-                """.formatted(UUID.randomUUID()), token);
+        HttpResponse<String> detail = send("GET", "/api/policies/" + policyId, null, token);
+        assertThat(detail.body()).contains("\"amount\":360000.00", "\"method\":\"KBZ\"");
+        assertThat(detail.body()).contains("\"reference\":\"FIRST-" + policyNumber + "\"");
+
+        // Paying the balance of the yearly premium activates the policy.
+        HttpResponse<String> payment = pay(policyId, "3960000.00", "KBZ", token);
         assertThat(payment.statusCode()).isEqualTo(201);
-
-        // Paying the annual premium no longer activates the policy; admin approval does.
-        HttpResponse<String> pending = send("GET", "/api/policies/" + policyId, null, token);
-        assertThat(pending.statusCode()).isEqualTo(200);
-        assertThat(pending.body()).contains("\"policyNumber\":\"%s\"".formatted(policyNumber));
-        assertThat(pending.body()).contains("\"status\":\"PENDING\"");
-        assertThat(pending.body()).contains("4320000");
-
-        String admin = adminToken();
-        HttpResponse<String> approved = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
-        assertThat(approved.statusCode()).isEqualTo(200);
-        assertThat(approved.body()).contains("\"status\":\"ACTIVE\"");
-        assertThat(approved.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
 
         HttpResponse<String> active = send("GET", "/api/policies/" + policyId, null, token);
         assertThat(active.statusCode()).isEqualTo(200);
         assertThat(active.body()).contains("\"policyNumber\":\"%s\"".formatted(policyNumber));
-        assertThat(active.body()).contains("\"status\":\"ACTIVE\"");
-        assertThat(active.body()).contains("4320000");
+        assertThat(active.body()).contains("\"status\":\"ACTIVE\"", "\"totalPaid\":4320000.00");
+        assertThat(active.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
 
         HttpResponse<String> claim = send("POST", "/api/policies/" + policyId + "/claims", """
                 {"reason":"Death"}
@@ -168,6 +190,69 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void annualFirstInstallmentActivatesPolicyOnConfirm() throws Exception {
+        String token = register("annual");
+        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, token);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String quoteId = jsonString(created.body(), "id");
+
+        HttpResponse<String> issued = confirm(quoteId, "AYA", token);
+        assertThat(issued.statusCode()).isEqualTo(201);
+        assertThat(issued.body()).contains("\"status\":\"ACTIVE\"", "\"totalPaid\":4320000.00");
+        assertThat(issued.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
+        String policyId = jsonString(issued.body(), "id");
+        String policyNumber = jsonString(issued.body(), "policyNumber");
+
+        HttpResponse<String> detail = send("GET", "/api/policies/" + policyId, null, token);
+        assertThat(detail.body()).contains("\"amount\":4320000.00", "\"method\":\"AYA\"");
+        assertThat(detail.body()).contains("\"reference\":\"FIRST-" + policyNumber + "\"");
+
+        // The yearly premium is already fully paid, so a Death claim is accepted.
+        HttpResponse<String> claim = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, token);
+        assertThat(claim.statusCode()).isEqualTo(201);
+        assertThat(claim.body()).contains("\"status\":\"SUBMITTED\"");
+    }
+
+    @Test
+    void claimRequiresYearlyPremiumFullyPaid() throws Exception {
+        String token = register("yearly");
+        HttpResponse<String> created = send("POST", "/api/quotes", MONTHLY_QUOTE_JSON, token);
+        String quoteId = jsonString(created.body(), "id");
+        HttpResponse<String> issued = confirm(quoteId, "KBZ", token);
+        String policyId = jsonString(issued.body(), "id");
+
+        String admin = adminToken();
+        HttpResponse<String> active = send("PATCH", "/api/admin/policies/" + policyId + "/status",
+                "{\"status\":\"ACTIVE\"}", admin);
+        assertThat(active.statusCode()).isEqualTo(200);
+        assertThat(active.body()).contains("\"status\":\"ACTIVE\"");
+
+        // Status is ACTIVE but only the first monthly installment has been paid.
+        HttpResponse<String> death = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, token);
+        assertThat(death.statusCode()).isEqualTo(422);
+        assertThat(death.body()).contains("ANNUAL_PREMIUM_UNPAID");
+        HttpResponse<String> maturity = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Maturity"}
+                """, token);
+        assertThat(maturity.statusCode()).isEqualTo(422);
+        assertThat(maturity.body()).contains("ANNUAL_PREMIUM_UNPAID");
+
+        // Paying the rest of the yearly premium lifts the legacy gate.
+        assertThat(pay(policyId, "3960000.00", "KBZ", token).statusCode()).isEqualTo(201);
+        HttpResponse<String> afterYearly = send("GET", "/api/policies/" + policyId, null, token);
+        assertThat(afterYearly.body()).contains("\"status\":\"ACTIVE\"", "\"totalPaid\":4320000.00");
+
+        HttpResponse<String> deathAgain = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, token);
+        assertThat(deathAgain.statusCode()).isEqualTo(201);
+    }
+
+    @Test
     void canEditDraftQuoteUntilPolicyIssued() throws Exception {
         String token = register("edit");
 
@@ -188,7 +273,7 @@ class ApiIntegrationTest {
         assertThat(updated.body()).doesNotContain("Second Beneficiary");
         assertThat(updated.body()).contains("\"annualPremium\":2592000.00");
 
-        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, token);
+        HttpResponse<String> policy = confirm(quoteId, "KBZ", token);
         assertThat(policy.statusCode()).isEqualTo(201);
 
         HttpResponse<String> blocked = send("PUT", "/api/quotes/" + quoteId, edited, token);
@@ -199,37 +284,29 @@ class ApiIntegrationTest {
     @Test
     void paymentsFollowLegacyInstallmentAndCapRules() throws Exception {
         String token = register("pay");
-        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, token);
+        HttpResponse<String> created = send("POST", "/api/quotes", MONTHLY_QUOTE_JSON, token);
         assertThat(created.statusCode()).isEqualTo(201);
         String quoteId = jsonString(created.body(), "id");
 
-        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, token);
+        HttpResponse<String> policy = confirm(quoteId, "KBZ", token);
         assertThat(policy.statusCode()).isEqualTo(201);
         String policyId = jsonString(policy.body(), "id");
         assertThat(policy.body()).contains("\"totalPremium\":43200000.00");
+        assertThat(policy.body()).contains("\"status\":\"PENDING\"", "\"totalPaid\":360000.00");
 
         // Partial payments keep the policy PENDING.
         HttpResponse<String> first = pay(policyId, "1000000.00", "KBZ", token);
         assertThat(first.statusCode()).isEqualTo(201);
         HttpResponse<String> afterFirst = send("GET", "/api/policies/" + policyId, null, token);
         assertThat(afterFirst.body()).contains("\"status\":\"PENDING\"");
-        assertThat(afterFirst.body()).contains("\"totalPaid\":1000000.00");
+        assertThat(afterFirst.body()).contains("\"totalPaid\":1360000.00");
 
-        // Paying the full annual premium keeps the policy PENDING until admin approval.
-        HttpResponse<String> second = pay(policyId, "3320000.00", "AYA", token);
+        // Reaching the yearly premium activates the policy and sets cover dates.
+        HttpResponse<String> second = pay(policyId, "2960000.00", "AYA", token);
         assertThat(second.statusCode()).isEqualTo(201);
-        HttpResponse<String> stillPending = send("GET", "/api/policies/" + policyId, null, token);
-        assertThat(stillPending.body()).contains("\"status\":\"PENDING\"");
-        assertThat(stillPending.body()).contains("\"totalPaid\":4320000.00");
-
-        String admin = adminToken();
-        HttpResponse<String> approved = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
-        assertThat(approved.statusCode()).isEqualTo(200);
-        assertThat(approved.body()).contains("\"status\":\"ACTIVE\"");
-
         HttpResponse<String> active = send("GET", "/api/policies/" + policyId, null, token);
-        assertThat(active.body()).contains("\"status\":\"ACTIVE\"");
-        assertThat(active.body()).contains("\"totalPaid\":4320000.00");
+        assertThat(active.body()).contains("\"status\":\"ACTIVE\"", "\"totalPaid\":4320000.00");
+        assertThat(active.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
 
         // Further payments are allowed while ACTIVE.
         HttpResponse<String> third = pay(policyId, "10000.00", "CB", token);
@@ -345,7 +422,7 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void adminApprovalFlowAndRoleBasedAccess() throws Exception {
+    void adminManualStatusAndRoleBasedAccess() throws Exception {
         HttpResponse<String> anonymousAdmin = send("GET", "/api/admin/policies", null, null);
         assertThat(anonymousAdmin.statusCode()).isEqualTo(401);
         assertThat(anonymousAdmin.body()).contains("UNAUTHORIZED");
@@ -364,10 +441,10 @@ class ApiIntegrationTest {
         HttpResponse<String> forbiddenList = send("GET", "/api/admin/policies", null, customer);
         assertThat(forbiddenList.statusCode()).isEqualTo(403);
         assertThat(forbiddenList.body()).contains("FORBIDDEN");
-        HttpResponse<String> forbiddenApprove = send("POST",
-                "/api/admin/policies/" + UUID.randomUUID() + "/approve", null, customer);
-        assertThat(forbiddenApprove.statusCode()).isEqualTo(403);
-        assertThat(forbiddenApprove.body()).contains("FORBIDDEN");
+        HttpResponse<String> forbiddenStatus = send("PATCH",
+                "/api/admin/policies/" + UUID.randomUUID() + "/status", "{\"status\":\"ACTIVE\"}", customer);
+        assertThat(forbiddenStatus.statusCode()).isEqualTo(403);
+        assertThat(forbiddenStatus.body()).contains("FORBIDDEN");
 
         String admin = adminToken();
         HttpResponse<String> adminMe = send("GET", "/api/auth/me", null, admin);
@@ -379,17 +456,25 @@ class ApiIntegrationTest {
         assertThat(adminQuotes.statusCode()).isEqualTo(403);
         assertThat(adminQuotes.body()).contains("FORBIDDEN");
 
-        HttpResponse<String> badId = send("POST", "/api/admin/policies/not-a-uuid/approve", null, admin);
+        HttpResponse<String> badId = send("PATCH", "/api/admin/policies/not-a-uuid/status",
+                "{\"status\":\"ACTIVE\"}", admin);
         assertThat(badId.statusCode()).isEqualTo(400);
         assertThat(badId.body()).contains("MALFORMED_REQUEST");
-        HttpResponse<String> unknown = send("POST", "/api/admin/policies/" + UUID.randomUUID() + "/approve", null, admin);
+        HttpResponse<String> unknown = send("PATCH",
+                "/api/admin/policies/" + UUID.randomUUID() + "/status", "{\"status\":\"ACTIVE\"}", admin);
         assertThat(unknown.statusCode()).isEqualTo(404);
         assertThat(unknown.body()).contains("NOT_FOUND");
 
-        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, customer);
+        // The old admin approval flow is removed; manual status change is the only admin action.
+        HttpResponse<String> removedApprove = send("POST",
+                "/api/admin/policies/" + UUID.randomUUID() + "/approve", null, admin);
+        assertThat(removedApprove.statusCode()).isEqualTo(404);
+        assertThat(removedApprove.body()).contains("NOT_FOUND");
+
+        HttpResponse<String> created = send("POST", "/api/quotes", MONTHLY_QUOTE_JSON, customer);
         assertThat(created.statusCode()).isEqualTo(201);
         String quoteId = jsonString(created.body(), "id");
-        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, customer);
+        HttpResponse<String> policy = confirm(quoteId, "KBZ", customer);
         assertThat(policy.statusCode()).isEqualTo(201);
         assertThat(policy.body()).contains("\"status\":\"PENDING\"");
         String policyId = jsonString(policy.body(), "id");
@@ -401,14 +486,11 @@ class ApiIntegrationTest {
         assertThat(adminList.body()).contains("\"ownerUsername\":\"%s\"".formatted(username));
         assertThat(adminList.body()).contains("\"ownerEmail\":\"%s\"".formatted(email));
 
-        HttpResponse<String> approved = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
-        assertThat(approved.statusCode()).isEqualTo(200);
-        assertThat(approved.body()).contains(policyNumber, "\"status\":\"ACTIVE\"");
-        assertThat(approved.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
-
-        HttpResponse<String> secondApprove = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
-        assertThat(secondApprove.statusCode()).isEqualTo(422);
-        assertThat(secondApprove.body()).contains("POLICY_NOT_PENDING");
+        HttpResponse<String> status = send("PATCH", "/api/admin/policies/" + policyId + "/status",
+                "{\"status\":\"ACTIVE\"}", admin);
+        assertThat(status.statusCode()).isEqualTo(200);
+        assertThat(status.body()).contains(policyNumber, "\"status\":\"ACTIVE\"");
+        assertThat(status.body()).doesNotContain("\"effectiveDate\":null", "\"endDate\":null");
 
         HttpResponse<String> customerDetail = send("GET", "/api/policies/" + policyId, null, customer);
         assertThat(customerDetail.statusCode()).isEqualTo(200);
@@ -418,15 +500,15 @@ class ApiIntegrationTest {
     @Test
     void adminCanManuallyChangePolicyStatus() throws Exception {
         String customer = register("manual");
-        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, customer);
+        HttpResponse<String> created = send("POST", "/api/quotes", MONTHLY_QUOTE_JSON, customer);
         assertThat(created.statusCode()).isEqualTo(201);
         String quoteId = jsonString(created.body(), "id");
-        HttpResponse<String> issued = send("POST", "/api/quotes/" + quoteId + "/confirm", null, customer);
+        HttpResponse<String> issued = confirm(quoteId, "KBZ", customer);
         assertThat(issued.statusCode()).isEqualTo(201);
         String policyId = jsonString(issued.body(), "id");
         String path = "/api/admin/policies/" + policyId + "/status";
 
-        // Role boundary and validation for the manual override endpoint.
+        // Role boundary and validation for the manual status endpoint.
         HttpResponse<String> forbidden = send("PATCH", path, "{\"status\":\"ACTIVE\"}", customer);
         assertThat(forbidden.statusCode()).isEqualTo(403);
         assertThat(forbidden.body()).contains("FORBIDDEN");
@@ -439,15 +521,16 @@ class ApiIntegrationTest {
         HttpResponse<String> missingStatus = send("PATCH", path, "{}", admin);
         assertThat(missingStatus.statusCode()).isEqualTo(400);
         assertThat(missingStatus.body()).contains("VALIDATION_FAILED");
-        HttpResponse<String> badId = send("PATCH", "/api/admin/policies/not-a-uuid/status", "{\"status\":\"ACTIVE\"}", admin);
+        HttpResponse<String> badId = send("PATCH", "/api/admin/policies/not-a-uuid/status",
+                "{\"status\":\"ACTIVE\"}", admin);
         assertThat(badId.statusCode()).isEqualTo(400);
         assertThat(badId.body()).contains("MALFORMED_REQUEST");
-        HttpResponse<String> unknown = send("PATCH", "/api/admin/policies/" + UUID.randomUUID() + "/status",
-                "{\"status\":\"ACTIVE\"}", admin);
+        HttpResponse<String> unknown = send("PATCH",
+                "/api/admin/policies/" + UUID.randomUUID() + "/status", "{\"status\":\"ACTIVE\"}", admin);
         assertThat(unknown.statusCode()).isEqualTo(404);
         assertThat(unknown.body()).contains("NOT_FOUND");
 
-        // PENDING -> ACTIVE fills the missing cover dates (same rule as approval).
+        // PENDING -> ACTIVE fills the missing cover dates.
         HttpResponse<String> active = send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin);
         assertThat(active.statusCode()).isEqualTo(200);
         assertThat(active.body()).contains("\"status\":\"ACTIVE\"");
@@ -458,13 +541,15 @@ class ApiIntegrationTest {
         assertThat(pending.statusCode()).isEqualTo(200);
         assertThat(pending.body()).contains("\"status\":\"PENDING\"", "\"effectiveDate\":null", "\"endDate\":null");
         assertThat(pay(policyId, "100000.00", "KBZ", customer).statusCode()).isEqualTo(201);
+        HttpResponse<String> stillPending = send("GET", "/api/policies/" + policyId, null, customer);
+        assertThat(stillPending.body()).contains("\"status\":\"PENDING\"", "\"totalPaid\":460000.00");
         HttpResponse<String> pendingClaim = send("POST", "/api/policies/" + policyId + "/claims", """
                 {"reason":"Death"}
                 """, customer);
         assertThat(pendingClaim.statusCode()).isEqualTo(422);
         assertThat(pendingClaim.body()).contains("POLICY_NOT_ACTIVE");
 
-        // Manual ACTIVE again sets dates; manual CLAIMED preserves dated cover and closes the policy.
+        // Manual ACTIVE sets dates; manual CLAIMED preserves dated cover and closes the policy.
         assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin).statusCode()).isEqualTo(200);
         HttpResponse<String> manuallyClaimed = send("PATCH", path, "{\"status\":\"CLAIMED\"}", admin);
         assertThat(manuallyClaimed.statusCode()).isEqualTo(200);
@@ -480,14 +565,15 @@ class ApiIntegrationTest {
         assertThat(claimManuallyClaimed.statusCode()).isEqualTo(422);
         assertThat(claimManuallyClaimed.body()).contains("POLICY_NOT_ACTIVE");
 
-        // Strict approval endpoint still only accepts PENDING policies.
-        HttpResponse<String> approveClaimed = send("POST", "/api/admin/policies/" + policyId + "/approve", null, admin);
-        assertThat(approveClaimed.statusCode()).isEqualTo(422);
-        assertThat(approveClaimed.body()).contains("POLICY_NOT_PENDING");
-
-        // Reopening to ACTIVE lets the customer submit a real claim; the claim row then
-        // survives a later ACTIVE override and keeps blocking duplicate claims.
+        // Reopening to ACTIVE still requires the yearly premium before a claim is accepted.
         assertThat(send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin).statusCode()).isEqualTo(200);
+        HttpResponse<String> unpaidClaim = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, customer);
+        assertThat(unpaidClaim.statusCode()).isEqualTo(422);
+        assertThat(unpaidClaim.body()).contains("ANNUAL_PREMIUM_UNPAID");
+        assertThat(pay(policyId, "3860000.00", "KBZ", customer).statusCode()).isEqualTo(201);
+
         HttpResponse<String> realClaim = send("POST", "/api/policies/" + policyId + "/claims", """
                 {"reason":"Death"}
                 """, customer);
@@ -498,6 +584,11 @@ class ApiIntegrationTest {
                 """, customer);
         assertThat(duplicateClaim.statusCode()).isEqualTo(409);
         assertThat(duplicateClaim.body()).contains("CLAIM_EXISTS");
+
+        // Same-status manual change is idempotent.
+        HttpResponse<String> idempotent = send("PATCH", path, "{\"status\":\"ACTIVE\"}", admin);
+        assertThat(idempotent.statusCode()).isEqualTo(200);
+        assertThat(idempotent.body()).contains("\"status\":\"ACTIVE\"");
         HttpResponse<String> detail = send("GET", "/api/policies/" + policyId, null, customer);
         assertThat(detail.body()).contains("\"status\":\"ACTIVE\"");
     }
@@ -559,9 +650,22 @@ class ApiIntegrationTest {
 
         HttpResponse<String> issued = send("POST", "/api/quotes", QUOTE_JSON, token);
         String issuedId = jsonString(issued.body(), "id");
-        assertThat(send("POST", "/api/quotes/" + issuedId + "/confirm", null, token).statusCode()).isEqualTo(201);
 
-        HttpResponse<String> secondConfirm = send("POST", "/api/quotes/" + issuedId + "/confirm", null, token);
+        // Confirmation requires a valid first-payment method.
+        HttpResponse<String> noBody = send("POST", "/api/quotes/" + issuedId + "/confirm", null, token);
+        assertThat(noBody.statusCode()).isEqualTo(400);
+        assertThat(noBody.body()).contains("MALFORMED_REQUEST");
+        HttpResponse<String> noMethod = send("POST", "/api/quotes/" + issuedId + "/confirm", "{}", token);
+        assertThat(noMethod.statusCode()).isEqualTo(400);
+        assertThat(noMethod.body()).contains("VALIDATION_FAILED");
+        HttpResponse<String> badMethod = send("POST", "/api/quotes/" + issuedId + "/confirm",
+                "{\"paymentMethod\":\"CARD\"}", token);
+        assertThat(badMethod.statusCode()).isEqualTo(400);
+        assertThat(badMethod.body()).contains("MALFORMED_REQUEST");
+
+        assertThat(confirm(issuedId, "KBZ", token).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> secondConfirm = confirm(issuedId, "KBZ", token);
         assertThat(secondConfirm.statusCode()).isEqualTo(409);
         assertThat(secondConfirm.body()).contains("POLICY_EXISTS");
 
@@ -577,9 +681,9 @@ class ApiIntegrationTest {
     @Test
     void validatesPaymentsClaimsAndFrameworkErrors() throws Exception {
         String token = register("checks");
-        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, token);
+        HttpResponse<String> created = send("POST", "/api/quotes", MONTHLY_QUOTE_JSON, token);
         String quoteId = jsonString(created.body(), "id");
-        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, token);
+        HttpResponse<String> policy = confirm(quoteId, "KBZ", token);
         String policyId = jsonString(policy.body(), "id");
 
         HttpResponse<String> pendingClaim = send("POST", "/api/policies/" + policyId + "/claims", """
@@ -616,7 +720,7 @@ class ApiIntegrationTest {
         assertThat(duplicateReference.body()).contains("DUPLICATE_REFERENCE");
 
         // Leave a 7,000 balance: the final payment below 10,000 must still be payable.
-        assertThat(pay(policyId, "43093000.00", "KBZ", token).statusCode()).isEqualTo(201);
+        assertThat(pay(policyId, "42733000.00", "KBZ", token).statusCode()).isEqualTo(201);
         HttpResponse<String> belowMin = pay(policyId, "5000.00", "AYA", token);
         assertThat(belowMin.statusCode()).isEqualTo(422);
         assertThat(belowMin.body()).contains("PAYMENT_BELOW_MINIMUM");
@@ -645,9 +749,9 @@ class ApiIntegrationTest {
     @Test
     void cannotAccessAnotherUsersPolicyOrRecords() throws Exception {
         String ownerToken = register("ownp");
-        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, ownerToken);
+        HttpResponse<String> created = send("POST", "/api/quotes", MONTHLY_QUOTE_JSON, ownerToken);
         String quoteId = jsonString(created.body(), "id");
-        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, ownerToken);
+        HttpResponse<String> policy = confirm(quoteId, "KBZ", ownerToken);
         String policyId = jsonString(policy.body(), "id");
 
         String otherToken = register("othp");
@@ -658,8 +762,13 @@ class ApiIntegrationTest {
         assertThat(send("POST", "/api/policies/" + policyId + "/claims", """
                 {"reason":"Death"}
                 """, otherToken).statusCode()).isEqualTo(404);
-        assertThat(send("PUT", "/api/quotes/" + quoteId, QUOTE_JSON, otherToken).statusCode()).isEqualTo(404);
+        assertThat(send("PUT", "/api/quotes/" + quoteId, MONTHLY_QUOTE_JSON, otherToken).statusCode()).isEqualTo(404);
         assertThat(send("DELETE", "/api/quotes/" + quoteId, null, otherToken).statusCode()).isEqualTo(404);
+    }
+
+    private HttpResponse<String> confirm(String quoteId, String paymentMethod, String token) throws Exception {
+        return send("POST", "/api/quotes/" + quoteId + "/confirm",
+                "{\"paymentMethod\":\"" + paymentMethod + "\"}", token);
     }
 
     private HttpResponse<String> pay(String policyId, String amount, String method, String token) throws Exception {

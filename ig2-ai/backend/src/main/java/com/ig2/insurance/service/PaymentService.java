@@ -68,8 +68,13 @@ public class PaymentService {
         payment.setPaidAt(Instant.now());
         payments.save(payment);
 
-        // Activation is an explicit admin decision (approve or PATCH .../status).
-        // Recording payments does not change the policy status.
+        // Legacy payment rule: reaching the yearly premium auto-activates a PENDING policy.
+        BigDecimal newTotalPaid = alreadyPaid.add(request.amount());
+        if (policy.getStatus() == PolicyStatus.PENDING
+                && newTotalPaid.compareTo(policy.getAnnualPremium()) >= 0) {
+            policyService.activate(policy);
+        }
+
         return PolicyService.toPayment(payment);
     }
 }

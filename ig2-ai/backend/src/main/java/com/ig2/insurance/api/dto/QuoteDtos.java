@@ -1,5 +1,6 @@
 package com.ig2.insurance.api.dto;
 
+import com.ig2.insurance.domain.payment.PaymentMethod;
 import com.ig2.insurance.domain.policy.PolicyStatus;
 import com.ig2.insurance.domain.quote.Gender;
 import com.ig2.insurance.domain.quote.PaymentFrequency;
@@ -88,6 +89,12 @@ public final class QuoteDtos {
             UUID id,
             String policyNumber,
             PolicyStatus status
+    ) {
+    }
+
+    /** Confirming a quote records the first installment, so a payment method is required. */
+    public record ConfirmRequest(
+            @NotNull PaymentMethod paymentMethod
     ) {
     }
 

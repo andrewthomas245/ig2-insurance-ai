@@ -42,8 +42,15 @@ public class ClaimService {
             throw new DomainException("POLICY_NOT_ACTIVE", "Only active policies can be claimed");
         }
 
+        BigDecimal totalPaid = policyService.totalPaid(policyId);
+        // Legacy claim rule: the yearly premium must be fully paid for every claim type.
+        if (totalPaid.compareTo(policy.getAnnualPremium()) < 0) {
+            throw new DomainException("ANNUAL_PREMIUM_UNPAID",
+                    "Your policy's yearly premium has not been fully paid");
+        }
+
         BigDecimal totalPremium = policy.getQuote().getTotalPremium();
-        boolean fullyPaid = policyService.totalPaid(policyId).compareTo(totalPremium) >= 0;
+        boolean fullyPaid = totalPaid.compareTo(totalPremium) >= 0;
         if ("Maturity".equals(request.reason()) && !fullyPaid) {
             throw new DomainException("CLAIM_NOT_ELIGIBLE",
                     "Maturity claims require the total premium to be paid in full");

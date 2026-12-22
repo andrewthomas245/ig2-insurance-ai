@@ -9,9 +9,10 @@ admin portal). Make sure all premium payments you intend to make are recorded fi
 
 ## When a claim can be submitted
 
-- The policy status must be **Active** (approved by an administrator in the admin
-  portal, or set to Active through the admin status override). A pending policy cannot be
-  claimed.
+- The policy status must be **Active** and the **yearly premium must be paid in full**.
+  A pending policy or a policy with only part of the yearly premium paid cannot be claimed.
+  Cover becomes Active automatically once payments reach the yearly premium (or at policy
+  issue for an annual plan, an admin can also change the status manually).
 - If the policy is not yet **Claimed**, the claim types offered are:
 
 | Claim type | When it can be chosen |
@@ -42,10 +43,11 @@ for a later phase; the application does not present those steps in Phase 1.
 ## Payment of premiums after a claim
 
 Once a policy is **Claimed**, further premium payments are not accepted (`POLICY_CLAIMED`).
-If the policy is still pending — or has not been set to Active by an administrator — it
-cannot be claimed. Partial payments toward the total term premium are allowed while the
-policy is pending or active, up to the amount left to pay; paying the annual premium does
-not change the status, only an admin action (approval or status override) does.
+If the policy is still pending — or the yearly premium has not been paid in full — it
+cannot be claimed (`POLICY_NOT_ACTIVE` / `ANNUAL_PREMIUM_UNPAID`). Partial payments toward
+the total term premium are allowed while the policy is pending or active, up to the amount
+left to pay; paying the yearly premium automatically moves a pending policy to Active and
+sets cover dates. An administrator can also change status manually in the admin portal.
 
 ## Timelines
 

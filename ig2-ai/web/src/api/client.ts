@@ -123,8 +123,11 @@ export const api = {
   deleteQuote: (id: string) =>
     request<void>(`/api/quotes/${id}`, { method: "DELETE" }),
 
-  confirmQuote: (id: string) =>
-    request<PolicySummary>(`/api/quotes/${id}/confirm`, { method: "POST" }),
+  confirmQuote: (id: string, paymentMethod: PaymentMethod) =>
+    request<PolicySummary>(`/api/quotes/${id}/confirm`, {
+      method: "POST",
+      body: JSON.stringify({ paymentMethod })
+    }),
 
   policies: () => request<PolicySummary[]>("/api/policies"),
 
@@ -143,9 +146,6 @@ export const api = {
     }),
 
   adminPolicies: () => request<AdminPolicySummary[]>("/api/admin/policies"),
-
-  approvePolicy: (id: string) =>
-    request<AdminPolicySummary>(`/api/admin/policies/${id}/approve`, { method: "POST" }),
 
   updatePolicyStatus: (id: string, status: PolicyStatus) =>
     request<AdminPolicySummary>(`/api/admin/policies/${id}/status`, {

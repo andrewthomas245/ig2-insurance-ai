@@ -49,9 +49,9 @@ Rules:
 |---|---|---|
 | `AppUser` | username, email, passwordHash, role | unique username/email; BCrypt hash; `CUSTOMER` or `ADMIN` |
 | `Quote` | insured details, embedded `Address`, ordered 1–3 `Beneficiary` collection, sum insured, term, frequency, premium snapshot, status | 1–3 beneficiaries; premium snapshot recalculated on draft edit, immutable once policy issued; edit/delete only while `DRAFT` |
-| `Policy` | quote (1-1), policyNumber, status, effective/end date, annual premium | one policy per quote; `PENDING → ACTIVE` via admin approval or manual status override (`ACTIVE` fills missing dates, `PENDING` clears dates); `ACTIVE → CLAIMED` on claim submission or manual override; payments never change status |
-| `Payment` | policy (N-1), amount, method, status, reference, paidAt | unique reference; amount ≥ min(10,000, remaining) and ≤ remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim/fully paid; does not activate policy |
-| `Claim` | policy (N-1 unique), status, reason, signatureKey, review fields | one claim per policy; only `ACTIVE` policies; `Maturity` only when total premium fully paid; claim sets policy `CLAIMED` |
+| `Policy` | quote (1-1), policyNumber, status, effective/end date, annual premium | one policy per quote; first installment recorded at confirm; starts `PENDING` (or `ACTIVE` when first installment ≥ annual premium); `PENDING → ACTIVE` automatically when total paid ≥ annual premium (dates set) or via admin manual status change (`ACTIVE` fills missing dates, `PENDING` clears dates); `ACTIVE → CLAIMED` on claim submission or manual change; admin manual `CLAIMED` creates no claim |
+| `Payment` | policy (N-1), amount, method, status, reference, paidAt | unique reference; first installment `FIRST-<policyNumber>` at confirm; amount ≥ min(10,000, remaining) and ≤ remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim/fully paid; reaching yearly premium auto-activates a `PENDING` policy |
+| `Claim` | policy (N-1 unique), status, reason, signatureKey, review fields | one claim per policy; only `ACTIVE` policies with yearly premium fully paid; `Maturity` only when total premium fully paid; claim sets policy `CLAIMED` |
 | `PremiumRate` | product, term, age band, annual rate | unique band; `ageMin ≤ ageMax` |
 
 Money is `numeric(14,2)` / `BigDecimal`, never `double`. Dates are `java.time`; timestamps
@@ -67,7 +67,7 @@ aggregate.
 | `double`, `java.util.Date` | `BigDecimal`, `java.time` | Financial correctness |
 | `@SQLDelete` + `@Where` on some entities only | `deleted_at` + `@SQLRestriction` on `Quote` | Consistent soft delete |
 | Claim 1-1 policy, auto-approved | Single claim per policy (`ux_claim_policy`), claim type dropdown, policy becomes `CLAIMED`; review workflow deferred | Mirrors archived claim close-out with explicit status |
-| Single customer login, automatic `Pending → Active` on full annual payment | `CUSTOMER` / `ADMIN` roles (`ROLE_*` JWT authorities, URL rules, `@PreAuthorize`), admin portal `/admin`, strict approval `POST /api/admin/policies/{id}/approve` plus manual `PATCH /api/admin/policies/{id}/status` (any `PENDING`/`ACTIVE`/`CLAIMED`, replacing the legacy DB column edit); payments stay ledger entries | Explicit staff control and least-privilege access |
+| Single customer login, automatic `Pending → Active` on first installment / yearly premium payment, claims require yearly premium paid | `CUSTOMER` / `ADMIN` roles (`ROLE_*` JWT authorities, URL rules, `@PreAuthorize`), admin portal `/admin` with manual `PATCH /api/admin/policies/{id}/status` only (any `PENDING`/`ACTIVE`/`CLAIMED`, replacing the legacy DB column edit; no approval endpoint); same legacy automatic first-installment, payment auto-activation and yearly-premium claim rules | Least-privilege access without changing the legacy business flow |
 | `ddl-auto=update` | Flyway `V1`, `V2` + `ddl-auto=validate` | Reproducible schema |
 
 ## 4. API and security
@@ -84,7 +84,7 @@ aggregate.
 - **Ownership**: every authenticated customer query is scoped by `user_id`
   (`findByIdAndUserId`, `findByIdAndQuoteUserId`). This is the fix for the legacy IDOR
   where any logged-in user could fetch another user's quote by id. Admin endpoints are
-  explicit read, approve and manual status-override operations on all policies.
+  explicit read and manual status-change operations on all policies.
 - **Errors**: RFC 7807 `ProblemDetail` with a stable `code` (`NO_RATE_FOR_BAND`,
   `QUOTE_NOT_DRAFT`, `DUPLICATE_REFERENCE`, …).
 - **CORS**: explicit origin list (`APP_CORS_ORIGINS`), no credentials.

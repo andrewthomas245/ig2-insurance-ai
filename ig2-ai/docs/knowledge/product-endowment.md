@@ -37,18 +37,21 @@ quote is rejected with `NO_RATE_FOR_BAND`. The application never returns a zero 
 
 ## Policy status
 
-- **Pending** — the quote has been confirmed and a policy number issued; waiting for
-  administrator approval (or activation through the admin status override), cover has not
-  started.
-- **Active** — an administrator has approved or set the policy to Active; effective and end
-  dates are set.
+- **Pending** — the quote has been confirmed and a policy number issued; cover has not
+  started. Paying the yearly premium activates it automatically (an annual first
+  installment activates it at issue), and an administrator can also change the status
+  manually.
+- **Active** — cover is active; effective and end dates are set.
 - **Claimed** — a claim has been submitted or an administrator has set the status to Claimed;
   the policy is closed to further payments and claims.
 
 Payments can be made as installments (for example monthly, quarterly or semi-annually) up
 to the total premium for the term, using KBZ, AYA, CB or AGD, with a minimum payment of
 10,000 MMK (or the remaining balance when it is smaller) and a maximum of the amount left
-to pay. Payments do not change the policy status.
+to pay. The first installment is recorded when the quote is confirmed. Recording payments
+activates a pending policy once the yearly premium is fully paid, and payments never
+change an already active policy's dates. Claims require an active policy with the yearly
+premium paid in full.
 
 ## Beneficiary
 

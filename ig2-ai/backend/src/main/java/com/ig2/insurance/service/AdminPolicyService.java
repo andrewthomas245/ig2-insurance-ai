@@ -5,7 +5,6 @@ import com.ig2.insurance.domain.policy.Policy;
 import com.ig2.insurance.domain.policy.PolicyStatus;
 import com.ig2.insurance.domain.quote.Quote;
 import com.ig2.insurance.domain.user.AppUser;
-import com.ig2.insurance.exception.DomainException;
 import com.ig2.insurance.exception.NotFoundException;
 import com.ig2.insurance.repository.PolicyRepository;
 import org.springframework.stereotype.Service;
@@ -45,23 +44,11 @@ public class AdminPolicyService {
     }
 
     /**
-     * Approve a pending policy: PENDING -> ACTIVE and start the cover period.
-     * This is the strict one-click approval path; dates are set on approval.
-     */
-    @Transactional
-    public PolicyDtos.AdminPolicySummary approve(UUID policyId) {
-        Policy policy = requirePolicy(policyId);
-        if (policy.getStatus() != PolicyStatus.PENDING) {
-            throw new DomainException("POLICY_NOT_PENDING", "Only pending policies can be approved");
-        }
-        return applyStatus(policy, PolicyStatus.ACTIVE);
-    }
-
-    /**
-     * Manual admin override, replacing the archived app's direct policystatus column edit.
-     * Any transition is allowed; only the status and the relevant cover dates are changed:
-     * PENDING clears dates, ACTIVE fills missing dates, CLAIMED preserves existing dates and
-     * does not fabricate a claim record. Payments/claims then follow the current status.
+     * Manual admin status change, matching the archived app's direct policystatus
+     * column edit. Any transition is allowed; only the status and relevant cover dates
+     * are changed: PENDING clears dates, ACTIVE fills missing dates, CLAIMED preserves
+     * existing dates and does not fabricate a claim record. Payments/claims then follow
+     * the resulting status and legacy yearly-premium rules.
      */
     @Transactional
     public PolicyDtos.AdminPolicySummary updateStatus(UUID policyId, PolicyStatus target) {

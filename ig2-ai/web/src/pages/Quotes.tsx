@@ -2,7 +2,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
+import type { PaymentMethod, QuoteSummary } from "../api/types";
 import { errorMessage, formatDate, formatMoney, titleCase } from "../lib/format";
+
+const PAYMENT_METHODS: PaymentMethod[] = ["KBZ", "AYA", "CB", "AGD"];
 
 export default function Quotes() {
   const queryClient = useQueryClient();
@@ -12,10 +15,13 @@ export default function Quotes() {
   const quotes = useQuery({ queryKey: ["quotes"], queryFn: api.quotes });
 
   const confirm = useMutation({
-    mutationFn: (id: string) => api.confirmQuote(id),
+    mutationFn: ({ id, paymentMethod }: { id: string; paymentMethod: PaymentMethod }) =>
+      api.confirmQuote(id, paymentMethod),
     onSuccess: (policy) => {
       setError(null);
-      setNotice(`Policy ${policy.policyNumber} issued (${titleCase(policy.status)}) — awaiting administrator approval.`);
+      setNotice(
+        `Policy ${policy.policyNumber} issued (${titleCase(policy.status)}) — first installment recorded.`
+      );
       void queryClient.invalidateQueries({ queryKey: ["quotes"] });
       void queryClient.invalidateQueries({ queryKey: ["policies"] });
     },
@@ -38,8 +44,8 @@ export default function Quotes() {
         <div>
           <h1>Quotes</h1>
           <p className="muted">
-            Draft a quote and confirm it to issue a pending policy, then an administrator approves
-            it to activate cover.
+            Draft a quote and confirm it to issue a policy. Confirmation records the first
+            installment; paying the yearly premium in full activates cover.
           </p>
         </div>
         <Link className="btn btn-primary" to="/quotes/new">
@@ -104,31 +110,13 @@ export default function Quotes() {
                   <td>{formatDate(quote.createdAt)}</td>
                   <td>
                     {quote.status === "DRAFT" && (
-                      <div className="row-actions">
-                        <Link className="btn btn-small" to={`/quotes/${quote.id}/edit`}>
-                          Edit
-                        </Link>
-                        <button
-                          className="btn btn-small"
-                          type="button"
-                          disabled={confirm.isPending}
-                          onClick={() => confirm.mutate(quote.id)}
-                        >
-                          Confirm
-                        </button>
-                        <button
-                          className="btn btn-small btn-danger"
-                          type="button"
-                          disabled={remove.isPending}
-                          onClick={() => {
-                            if (window.confirm("Delete this draft quote?")) {
-                              remove.mutate(quote.id);
-                            }
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </div>
+                      <DraftQuoteActions
+                        quote={quote}
+                        confirming={confirm.isPending && confirm.variables?.id === quote.id}
+                        removing={remove.isPending && remove.variables === quote.id}
+                        onConfirm={(paymentMethod) => confirm.mutate({ id: quote.id, paymentMethod })}
+                        onRemove={() => remove.mutate(quote.id)}
+                      />
                     )}
                   </td>
                 </tr>
@@ -137,6 +125,62 @@ export default function Quotes() {
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+function DraftQuoteActions({
+  quote,
+  confirming,
+  removing,
+  onConfirm,
+  onRemove
+}: {
+  quote: QuoteSummary;
+  confirming: boolean;
+  removing: boolean;
+  onConfirm: (paymentMethod: PaymentMethod) => void;
+  onRemove: () => void;
+}) {
+  const [method, setMethod] = useState<PaymentMethod>("KBZ");
+
+  return (
+    <div className="row-actions">
+      <Link className="btn btn-small" to={`/quotes/${quote.id}/edit`}>
+        Edit
+      </Link>
+      <select
+        aria-label="First payment method"
+        value={method}
+        disabled={confirming}
+        onChange={(event) => setMethod(event.target.value as PaymentMethod)}
+      >
+        {PAYMENT_METHODS.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+      <button
+        className="btn btn-small"
+        type="button"
+        disabled={confirming}
+        onClick={() => onConfirm(method)}
+      >
+        Confirm
+      </button>
+      <button
+        className="btn btn-small btn-danger"
+        type="button"
+        disabled={removing}
+        onClick={() => {
+          if (window.confirm("Delete this draft quote?")) {
+            onRemove();
+          }
+        }}
+      >
+        Delete
+      </button>
     </div>
   );
 }
