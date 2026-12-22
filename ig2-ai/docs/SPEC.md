@@ -340,9 +340,14 @@ Routes (client-side, `BrowserRouter`):
 | `/claims/success/:policyId` | Claim confirmation shown only when the server confirms the signed-in customer owns a `CLAIMED` policy with a submitted claim; otherwise redirects to `/policies` (and `/claims/success` also redirects to `/policies`) | `CUSTOMER` only (unauthenticated redirects to `/login`) |
 | `*` | Redirect to `/` | Public |
 
-- Login redirects `ADMIN` to `/admin` and `CUSTOMER` to `/quotes`; the nav bar is role-aware
-  and exposes all public static pages (`About`, `Product`, `FAQs`, `Application`, `Claims`,
-  `Contact`, `Calculator`) to every visitor through a collapsible menu on narrower screens.
+- Login redirects `ADMIN` to `/admin` and `CUSTOMER` to `/quotes`. The role-aware nav bar keeps
+  **Home** direct, groups public pages into two dropdowns — **Insurance** (Product, Premium
+  Calculator, Application Procedures) and **Resources** (About, FAQs, Claim Procedures,
+  Contact) — and shows role links (**Quotes** / **Policies** for customers, **Admin** for
+  admins). Dropdown buttons expose `aria-expanded` / `aria-controls`, highlight when one of
+  their pages is active, and close on outside click, Escape (returning focus to the button),
+  link selection and route change. Narrower screens use the hamburger menu where the same
+  groups expand as inline accordions.
   The route guard redirects a signed-in user who opens the other role's page.
 - Signed-in users cannot open `/login` or `/register`: both routes redirect to the role home
   (`/admin` for `ADMIN`, `/quotes` for `CUSTOMER`). On the home hero, the **Create an account**

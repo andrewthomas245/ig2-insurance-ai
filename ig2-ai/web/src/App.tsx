@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import type { Role } from "./api/types";
@@ -53,6 +53,100 @@ function PublicOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+interface NavItem {
+  to: string;
+  label: string;
+  end?: boolean;
+}
+
+const PUBLIC_NAV_GROUPS: { label: string; links: NavItem[] }[] = [
+  {
+    label: "Insurance",
+    links: [
+      { to: "/product", label: "Product" },
+      { to: "/premium-calculator", label: "Premium Calculator" },
+      { to: "/application-procedure", label: "Application Procedures" }
+    ]
+  },
+  {
+    label: "Resources",
+    links: [
+      { to: "/about", label: "About" },
+      { to: "/faqs", label: "FAQs" },
+      { to: "/claims", label: "Claim Procedures", end: true },
+      { to: "/contact", label: "Contact" }
+    ]
+  }
+];
+
+function isActivePath(pathname: string, to: string, end?: boolean): boolean {
+  return pathname === to || (!end && pathname.startsWith(`${to}/`));
+}
+
+function NavGroup({ label, links }: { label: string; links: NavItem[] }) {
+  const [open, setOpen] = useState(false);
+  const groupRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const dropdownId = `nav-group-${label.toLowerCase().replace(/\s+/g, "-")}`;
+  const groupActive = links.some((link) => isActivePath(location.pathname, link.to, link.end));
+
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (groupRef.current && !groupRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        groupRef.current?.querySelector<HTMLButtonElement>(".nav-group-toggle")?.focus();
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className={`nav-group${open ? " open" : ""}`} ref={groupRef}>
+      <button
+        type="button"
+        className={`nav-group-toggle${groupActive ? " active" : ""}`}
+        aria-expanded={open}
+        aria-controls={dropdownId}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {label}
+        <span className="nav-caret" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+      {open && (
+        <div className="nav-dropdown" id={dropdownId}>
+          {links.map((link) => (
+            <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setOpen(false)}>
+              {link.label}
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function NavBar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -89,15 +183,9 @@ function NavBar() {
             <NavLink to="/" end>
               Home
             </NavLink>
-            <NavLink to="/about">About</NavLink>
-            <NavLink to="/product">Product</NavLink>
-            <NavLink to="/faqs">FAQs</NavLink>
-            <NavLink to="/application-procedure">Application</NavLink>
-            <NavLink to="/claims" end>
-              Claims
-            </NavLink>
-            <NavLink to="/contact">Contact</NavLink>
-            <NavLink to="/premium-calculator">Calculator</NavLink>
+            {PUBLIC_NAV_GROUPS.map((group) => (
+              <NavGroup key={group.label} label={group.label} links={group.links} />
+            ))}
             {user?.role === "CUSTOMER" && (
               <>
                 <NavLink to="/quotes">Quotes</NavLink>

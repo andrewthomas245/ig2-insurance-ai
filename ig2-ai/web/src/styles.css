@@ -177,6 +177,82 @@ code {
   text-decoration: none;
 }
 
+.nav-group {
+  position: relative;
+}
+
+.nav-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nav-group-toggle:hover,
+.nav-group-toggle.active,
+.nav-group.open .nav-group-toggle {
+  color: #fff;
+}
+
+.nav-caret {
+  font-size: 0.65rem;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.nav-group.open .nav-caret {
+  transform: rotate(180deg);
+}
+
+.nav-dropdown {
+  position: absolute;
+  top: calc(100% + 0.65rem);
+  left: 50%;
+  z-index: 40;
+  display: grid;
+  gap: 0.1rem;
+  min-width: 220px;
+  padding: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+
+.nav-dropdown::before {
+  content: "";
+  position: absolute;
+  top: -0.65rem;
+  right: 0;
+  left: 0;
+  height: 0.65rem;
+}
+
+.nav-dropdown a {
+  display: block;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.nav-dropdown a:hover,
+.nav-dropdown a.active {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  text-decoration: none;
+}
+
 .nav-user {
   display: flex;
   align-items: center;
@@ -1671,6 +1747,56 @@ tr:last-child td {
   .nav-links a.active,
   .nav-links a:hover {
     background: rgba(255, 255, 255, 0.08);
+  }
+
+  .nav-group {
+    width: 100%;
+  }
+
+  .nav-group-toggle {
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.55rem 0.6rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    text-align: left;
+  }
+
+  .nav-group-toggle:hover,
+  .nav-group-toggle.active,
+  .nav-group.open .nav-group-toggle {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .nav-dropdown {
+    position: static;
+    min-width: 0;
+    margin-top: 0.15rem;
+    padding: 0.15rem 0 0.25rem 0.55rem;
+    border: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .nav-dropdown::before {
+    display: none;
+  }
+
+  .nav-dropdown a {
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.9rem;
+    white-space: normal;
+  }
+
+  .nav-dropdown a:hover,
+  .nav-dropdown a.active {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
   }
 
   .nav-user {
