@@ -130,7 +130,16 @@ export default function NewQuote() {
       if (id) {
         void queryClient.invalidateQueries({ queryKey: ["quote", id] });
       }
-      navigate("/quotes");
+      navigate("/quotes", {
+        state: {
+          quoteNotice: {
+            title: editing ? "Draft quote updated" : "Draft quote created",
+            message: editing
+              ? "Your changes have been saved. The quote is still a draft until you confirm it."
+              : "Your quote has been saved as a draft. Review it on the Quotes page, then confirm a first payment method to issue a policy."
+          }
+        }
+      });
     }
   });
 
@@ -215,11 +224,11 @@ export default function NewQuote() {
     <div className="container page">
       <div className="page-head">
         <div>
-          <h1>{editing ? "Edit quote" : "New quote"}</h1>
+          <h1>{editing ? "Edit draft quote" : "New quote"}</h1>
           <p className="muted">
             {editing
-              ? "Update the draft quote; premium is recalculated server-side from the rate table."
-              : "Premium is calculated server-side from the rate table."}
+              ? "Update your draft quote. The premium is recalculated when you save."
+              : "Tell us who is covered and how much cover you need. You can review everything before issuing a policy."}
           </p>
         </div>
         <Link className="btn btn-ghost" to="/quotes">
@@ -235,17 +244,38 @@ export default function NewQuote() {
         </div>
       )}
 
+      <div className="info-note">
+        <strong>{editing ? "Saving changes" : "What happens next"}</strong>
+        <p>
+          Fields marked <span className="required-mark">*</span> are required.{" "}
+          {editing
+            ? "Your changes update this draft quote; it remains a draft until confirmed."
+            : "Saving creates a draft quote. No payment is taken until you confirm it from the Quotes page."}
+        </p>
+      </div>
+
       <form onSubmit={submit} className="quote-form">
         <section className="card">
           <h2>Insured person</h2>
+          <p className="section-desc">Details of the person whose life is covered.</p>
           <div className="form-grid">
             <label className="field">
               <span>Full name</span>
-              <input required value={form.insuredName} onChange={(e) => set("insuredName", e.target.value)} />
+              <input
+                required
+                value={form.insuredName}
+                onChange={(e) => set("insuredName", e.target.value)}
+                placeholder="As shown on NRC"
+                autoComplete="name"
+              />
             </label>
             <label className="field">
               <span>Gender</span>
-              <select value={form.gender} onChange={(e) => set("gender", e.target.value as Gender)}>
+              <select
+                required
+                value={form.gender}
+                onChange={(e) => set("gender", e.target.value as Gender)}
+              >
                 <option value="MALE">Male</option>
                 <option value="FEMALE">Female</option>
                 <option value="OTHER">Other</option>
@@ -259,45 +289,90 @@ export default function NewQuote() {
                 max={new Date().toISOString().slice(0, 10)}
                 value={form.dateOfBirth}
                 onChange={(e) => set("dateOfBirth", e.target.value)}
+                aria-describedby="quote-dob-hint"
               />
+              <span className="field-hint" id="quote-dob-hint">
+                Age at entry must be between 10 and 60 years.
+              </span>
             </label>
             <label className="field">
               <span>Father's name</span>
-              <input value={form.fatherName} onChange={(e) => set("fatherName", e.target.value)} />
+              <input
+                value={form.fatherName}
+                onChange={(e) => set("fatherName", e.target.value)}
+                placeholder="Optional"
+              />
             </label>
             <label className="field">
               <span>NRC</span>
-              <input required value={form.nrc} onChange={(e) => set("nrc", e.target.value)} />
+              <input
+                required
+                value={form.nrc}
+                onChange={(e) => set("nrc", e.target.value)}
+                placeholder="e.g. 12/ABC(N)123456"
+              />
             </label>
             <label className="field">
               <span>Occupation</span>
-              <input required value={form.occupation} onChange={(e) => set("occupation", e.target.value)} />
+              <input
+                required
+                value={form.occupation}
+                onChange={(e) => set("occupation", e.target.value)}
+                placeholder="e.g. Engineer, Teacher"
+              />
             </label>
             <label className="field">
               <span>Contact phone</span>
-              <input required value={form.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} />
+              <input
+                required
+                value={form.contactPhone}
+                onChange={(e) => set("contactPhone", e.target.value)}
+                placeholder="e.g. 09 123 456 789"
+                autoComplete="tel"
+              />
             </label>
           </div>
         </section>
 
         <section className="card">
           <h2>Address</h2>
+          <p className="section-desc">Current residential address of the insured person.</p>
           <div className="form-grid">
             <label className="field">
               <span>Residence no.</span>
-              <input required value={form.residenceNo} onChange={(e) => set("residenceNo", e.target.value)} />
+              <input
+                required
+                value={form.residenceNo}
+                onChange={(e) => set("residenceNo", e.target.value)}
+                placeholder="e.g. No. 22"
+              />
             </label>
             <label className="field">
               <span>Road / street</span>
-              <input required value={form.roadStreet} onChange={(e) => set("roadStreet", e.target.value)} />
+              <input
+                required
+                value={form.roadStreet}
+                onChange={(e) => set("roadStreet", e.target.value)}
+                placeholder="e.g. Mingalar Road"
+              />
             </label>
             <label className="field">
               <span>Township</span>
-              <input required value={form.township} onChange={(e) => set("township", e.target.value)} />
+              <input
+                required
+                value={form.township}
+                onChange={(e) => set("township", e.target.value)}
+                placeholder="e.g. Hlaing"
+              />
             </label>
             <label className="field">
               <span>City</span>
-              <input required value={form.city} onChange={(e) => set("city", e.target.value)} />
+              <input
+                required
+                value={form.city}
+                onChange={(e) => set("city", e.target.value)}
+                placeholder="e.g. Yangon"
+              />
             </label>
           </div>
         </section>
@@ -307,7 +382,8 @@ export default function NewQuote() {
             <div>
               <h2>Beneficiaries</h2>
               <p className="muted small">
-                Add up to {MAX_BENEFICIARIES} beneficiaries and choose their relationship to the insured.
+                Add up to {MAX_BENEFICIARIES} beneficiaries. Full name and relationship are
+                required; the other details are optional.
               </p>
             </div>
             <button
@@ -378,21 +454,22 @@ export default function NewQuote() {
                     </select>
                   </label>
                   <label className="field">
-                    <span>NRC</span>
+                    <span>NRC (optional)</span>
                     <input
                       value={beneficiary.nrc}
                       onChange={(e) => updateBeneficiary(index, { nrc: e.target.value })}
                     />
                   </label>
                   <label className="field">
-                    <span>Phone</span>
+                    <span>Phone (optional)</span>
                     <input
                       value={beneficiary.phone}
                       onChange={(e) => updateBeneficiary(index, { phone: e.target.value })}
+                      placeholder="e.g. 09 123 456 789"
                     />
                   </label>
                   <label className="field">
-                    <span>Address</span>
+                    <span>Address (optional)</span>
                     <input
                       value={beneficiary.address}
                       onChange={(e) => updateBeneficiary(index, { address: e.target.value })}
@@ -409,6 +486,9 @@ export default function NewQuote() {
 
         <section className="card">
           <h2>Cover</h2>
+          <p className="section-desc">
+            Choose the cover amount, how long it lasts and how often you want to pay.
+          </p>
           <div className="form-grid">
             <label className="field">
               <span>Sum insured (MMK)</span>
@@ -420,27 +500,41 @@ export default function NewQuote() {
                 required
                 value={form.sumInsured}
                 onChange={(e) => set("sumInsured", Number(e.target.value))}
+                aria-describedby="quote-sum-hint"
               />
+              <span className="field-hint" id="quote-sum-hint">
+                Between MMK 1,000,000 and MMK 50,000,000.
+              </span>
             </label>
             <label className="field">
-              <span>Term</span>
-              <select value={form.termYears} onChange={(e) => set("termYears", Number(e.target.value))}>
+              <span>Policy term</span>
+              <select
+                required
+                value={form.termYears}
+                onChange={(e) => set("termYears", Number(e.target.value))}
+              >
                 <option value={5}>5 years</option>
                 <option value={7}>7 years</option>
                 <option value={10}>10 years</option>
               </select>
+              <span className="field-hint">Choose 5, 7 or 10 years.</span>
             </label>
             <label className="field">
               <span>Payment frequency</span>
               <select
+                required
                 value={form.paymentFrequency}
                 onChange={(e) => set("paymentFrequency", e.target.value as PaymentFrequency)}
+                aria-describedby="quote-frequency-hint"
               >
                 <option value="MONTHLY">Monthly</option>
                 <option value="QUARTERLY">Quarterly</option>
                 <option value="SEMI_ANNUAL">Semi-annual</option>
                 <option value="ANNUAL">Annual</option>
               </select>
+              <span className="field-hint" id="quote-frequency-hint">
+                Your first installment is recorded when you confirm the quote.
+              </span>
             </label>
           </div>
         </section>

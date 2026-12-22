@@ -362,6 +362,12 @@ Routes (client-side, `BrowserRouter`):
   deletion confirmation. Clicking **Submit claim** on an Active policy before the yearly
   premium is fully paid opens a modal explaining that the policy is not claimable yet.
 - The SPA never computes premiums itself; the server is authoritative.
+- Customer-facing guidance explains what each step does and what happens next: form fields show
+  required markers, valid ranges and helper text; quote rows label the first payment method
+  and next action; policy cards show a **Next step** or **Claim status** panel; the admin
+  portal explains that activation sets cover dates without recording a payment. Saving a
+  draft quote redirects to Quotes with a factual modal confirming that the quote is still a
+  draft until confirmed.
 
 ### FR-9 Local development modes
 

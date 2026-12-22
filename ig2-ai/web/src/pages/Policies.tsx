@@ -27,9 +27,9 @@ export default function Policies() {
         <div>
           <h1>Policies</h1>
           <p className="muted">
-            A policy starts Pending. Paying the yearly premium in full activates it automatically;
-            an annual first installment activates it immediately. An administrator can also
-            activate a pending policy manually.
+            A policy starts Pending. Pay the yearly premium in full and it becomes Active
+            automatically; an annual first installment activates it immediately. Once Active and
+            the yearly premium is paid in full, you can submit a claim.
           </p>
         </div>
         <Link className="btn btn-ghost" to="/quotes">
@@ -83,11 +83,36 @@ function PolicyCard({
   const fullyPaid = policy.totalPaid >= policy.totalPremium;
   const canPay = policy.status !== "CLAIMED" && !fullyPaid;
   const claimable = policy.status === "ACTIVE" && policy.totalPaid >= policy.annualPremium;
+  const remainingToYear = Math.max(policy.annualPremium - policy.totalPaid, 0);
+  const remainingTotal = Math.max(policy.totalPremium - policy.totalPaid, 0);
+
+  let guidanceLabel = "Next step";
+  let guidanceText: string;
+  if (policy.status === "PENDING") {
+    guidanceText =
+      remainingToYear > 0
+        ? `Pay ${formatMoney(remainingToYear)} more toward the yearly premium to activate this policy.`
+        : "Waiting for the policy to be activated.";
+  } else if (policy.status === "ACTIVE" && !claimable) {
+    guidanceText = `The policy is Active. Pay ${formatMoney(remainingToYear)} more toward the yearly premium before submitting a claim.`;
+  } else if (policy.status === "ACTIVE" && claimable && !fullyPaid) {
+    guidanceLabel = "Claim status";
+    guidanceText = `This policy is claimable now for Permanently Disabled and Death claims. Pay ${formatMoney(remainingTotal)} more to reach the total premium and unlock Maturity claims.`;
+  } else if (policy.status === "ACTIVE") {
+    guidanceLabel = "Claim status";
+    guidanceText =
+      "Total premium paid in full. This policy is claimable now for Maturity, Permanently Disabled and Death claims.";
+  } else {
+    guidanceLabel = "Policy closed";
+    guidanceText =
+      "A claim has been submitted. The policy is closed to further payments and claims.";
+  }
 
   return (
     <article className="card policy-card">
       <header className="policy-head">
         <div>
+          <span className="card-kicker">Policy number</span>
           <h3>{policy.policyNumber}</h3>
           <p className="muted small">
             {policy.insuredName} · {policy.productCode}
@@ -117,29 +142,25 @@ function PolicyCard({
         </div>
       </div>
 
-      <div className="actions">
-        {canPay && (
-          <button
-            className="btn btn-small"
-            type="button"
-            onClick={() => setAction(action === "pay" ? null : "pay")}
-          >
-            Record payment
-          </button>
-        )}
-        {fullyPaid && policy.status !== "CLAIMED" && (
-          <span className="muted small">Premium paid in full</span>
-        )}
-        {policy.status === "CLAIMED" && (
-          <span className="muted small">Policy claimed — closed to further payments and claims.</span>
-        )}
-        {policy.status === "PENDING" && (
-          <span className="muted small">Pending — yearly premium not yet fully paid.</span>
-        )}
-        {policy.status === "ACTIVE" && (
-          <>
+      <div className="policy-guidance">
+        <span className="policy-guidance-label">{guidanceLabel}</span>
+        <p>{guidanceText}</p>
+      </div>
+
+      {(canPay || policy.status === "ACTIVE") && (
+        <div className="actions">
+          {canPay && (
             <button
-              className="btn btn-small btn-ghost"
+              className={`btn btn-small${policy.status === "PENDING" ? " btn-primary" : ""}`}
+              type="button"
+              onClick={() => setAction(action === "pay" ? null : "pay")}
+            >
+              {action === "pay" ? "Close payment form" : "Record payment"}
+            </button>
+          )}
+          {policy.status === "ACTIVE" && (
+            <button
+              className={`btn btn-small ${claimable ? "btn-primary" : "btn-ghost"}`}
               type="button"
               onClick={() => {
                 if (!claimable) {
@@ -161,18 +182,11 @@ function PolicyCard({
                 setAction(action === "claim" ? null : "claim");
               }}
             >
-              Submit claim
+              {action === "claim" ? "Close claim form" : "Submit claim"}
             </button>
-            <span className="muted small">
-              {claimable
-                ? fullyPaid
-                  ? "This policy is claimable now — Maturity, Permanently Disabled and Death claims are available."
-                  : "This policy is claimable now — yearly premium paid in full."
-                : "Yearly premium not yet fully paid — not claimable yet."}
-            </span>
-          </>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {action === "pay" && (
         <PaymentForm
@@ -290,8 +304,14 @@ function PaymentForm({
         pay.mutate();
       }}
     >
+      <div className="inline-form-title">
+        <strong>Record a payment</strong>
+        <span className="muted small">
+          Enter the amount paid and the bank transaction reference.
+        </span>
+      </div>
       <label className="field">
-        <span>Amount (MMK)</span>
+        <span>Payment amount (MMK)</span>
         <input
           type="number"
           min={minAmount}
@@ -364,6 +384,12 @@ function ClaimForm({
         claim.mutate();
       }}
     >
+      <div className="inline-form-title">
+        <strong>Submit a claim</strong>
+        <span className="muted small">
+          Choose the claim type. Submitting a claim closes the policy to further changes.
+        </span>
+      </div>
       <label className="field grow">
         <span>Claim type</span>
         <select required value={claimType} onChange={(event) => setClaimType(event.target.value)}>

@@ -9,16 +9,16 @@ export default function Home() {
     <div className="container page">
       <section className="hero">
         <div>
-          <p className="eyebrow">Short-term endowment life</p>
+          <p className="eyebrow">Short Term Endowment Life Insurance</p>
           <h1>Cover that grows with you.</h1>
           <p className="lead">
-            A modern rebuild of the 2019 IG2 insurance platform: transparent premiums from a
-            rate table, real policy lifecycle, and an AI assistant on top.
+            Protect your family and build savings in one plan. Estimate your premium, apply
+            online, and manage your policy, payments and claims in one place.
           </p>
           <div className="hero-actions">
             {user ? (
               <Link className="btn btn-primary" to={user.role === "ADMIN" ? "/admin" : "/quotes"}>
-                {user.role === "ADMIN" ? "Admin portal" : "My quotes"}
+                {user.role === "ADMIN" ? "Open admin portal" : "View my quotes"}
               </Link>
             ) : (
               <Link className="btn btn-primary" to="/register">
@@ -26,38 +26,48 @@ export default function Home() {
               </Link>
             )}
             <a className="btn btn-ghost" href="#calculator">
-              Try the calculator
+              Estimate my premium
             </a>
           </div>
           <p className="muted small">
-            Deterministic pricing · JWT-secured API · Postgres + Flyway
+            5, 7 and 10 year terms · Monthly to annual payments · MMK 1,000,000 to 50,000,000
+            cover
           </p>
         </div>
 
         <CalculatorCard />
       </section>
 
-      <section className="feature-grid">
+      <section className="feature-grid" aria-label="How IG2 Insurance works">
         <article className="card">
-          <h3>Rate-table pricing</h3>
+          <h3>Clear, upfront premiums</h3>
           <p className="muted">
-            The old hard-coded if/else ladder became a Flyway-seeded <code>premium_rate</code>{" "}
-            table, so pricing is auditable and testable.
+            See the annual, monthly, quarterly and semi-annual cost before you apply. Premiums
+            depend only on age, term and sum insured.
           </p>
+          <Link className="card-link" to="/product">
+            View plan details
+          </Link>
         </article>
         <article className="card">
-          <h3>Real policy lifecycle</h3>
+          <h3>Apply in a few steps</h3>
           <p className="muted">
-            Draft quote → issued policy → premium payments → active cover → claim submission,
-            with ownership checks on every query.
+            Create a draft quote, check your premium, then confirm your first payment method to
+            issue a policy.
           </p>
+          <Link className="card-link" to="/application-procedure">
+            See application steps
+          </Link>
         </article>
         <article className="card">
-          <h3>AI where it belongs</h3>
+          <h3>Know how to claim</h3>
           <p className="muted">
-            Phase 2 adds tool calling and cited RAG over policy wording. The model explains;
-            deterministic services compute.
+            Review the claim steps and eligibility rules ahead of time. Claims are submitted
+            from your Policies page once your policy is active.
           </p>
+          <Link className="card-link" to="/claims">
+            Read claim procedure
+          </Link>
         </article>
       </section>
     </div>

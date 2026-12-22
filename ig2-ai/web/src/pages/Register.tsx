@@ -35,7 +35,9 @@ export default function Register() {
     <div className="container narrow page">
       <div className="card auth-card">
         <h1>Create your account</h1>
-        <p className="muted">3–30 characters, a valid email, and an 8+ character password with a letter and a number.</p>
+        <p className="muted">
+          Save quotes, manage policies and submit claims online. It only takes a minute.
+        </p>
         <form onSubmit={submit} className="stack">
           <label className="field">
             <span>Username</span>
@@ -43,12 +45,17 @@ export default function Register() {
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               autoComplete="username"
+              autoFocus
               pattern="[A-Za-z0-9_]{3,30}"
               title="3–30 characters: letters, numbers or underscore"
               minLength={3}
               maxLength={30}
+              aria-describedby="register-username-hint"
               required
             />
+            <span className="field-hint" id="register-username-hint">
+              3–30 characters: letters, numbers or underscore.
+            </span>
           </label>
           <label className="field">
             <span>Email</span>
@@ -58,8 +65,12 @@ export default function Register() {
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
               maxLength={255}
+              aria-describedby="register-email-hint"
               required
             />
+            <span className="field-hint" id="register-email-hint">
+              Add a valid email address for your account.
+            </span>
           </label>
           <label className="field">
             <span>Password</span>
@@ -72,8 +83,12 @@ export default function Register() {
               title="8–72 characters with at least one letter and one number"
               minLength={8}
               maxLength={72}
+              aria-describedby="register-password-hint"
               required
             />
+            <span className="field-hint" id="register-password-hint">
+              At least 8 characters, including a letter and a number.
+            </span>
           </label>
           <label className="field">
             <span>Confirm password</span>

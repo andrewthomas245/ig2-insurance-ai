@@ -62,10 +62,19 @@ export default function Admin() {
         <div>
           <h1>Admin portal</h1>
           <p className="muted">
-            View all policies and activate a pending policy manually. Payments and claims
-            continue the legacy flow.
+            Review all customer policies and activate a pending policy when needed. Payments and
+            claims are managed by customers from their portal.
           </p>
         </div>
+      </div>
+
+      <div className="info-note">
+        <strong>How activation works</strong>
+        <p>
+          Activating a policy sets its cover period and makes it Active. It does not record a
+          payment; the customer still needs the yearly premium paid in full before submitting a
+          claim.
+        </p>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
@@ -124,14 +133,33 @@ function AdminPolicyCard({
   updating: boolean;
   onActivate: () => void;
 }) {
+  const guidance =
+    policy.status === "PENDING"
+      ? {
+          label: "Next step",
+          text: "Review the policy and activate it, or wait for the customer to pay the yearly premium in full."
+        }
+      : policy.status === "ACTIVE"
+        ? {
+            label: "Policy status",
+            text: "Active — cover dates are set. The customer can record payments and submit a claim once the yearly premium is paid in full."
+          }
+        : {
+            label: "Policy status",
+            text: "Claimed — the policy is closed to further payments and claims."
+          };
+
   return (
     <article className="card policy-card">
       <header className="policy-head">
         <div>
+          <span className="card-kicker">Policy number</span>
           <h3>{policy.policyNumber}</h3>
           <p className="muted small">
-            {policy.insuredName} · {policy.productCode} · Customer: {policy.ownerUsername} (
-            {policy.ownerEmail})
+            {policy.insuredName} · {policy.productCode}
+          </p>
+          <p className="muted small">
+            Customer: {policy.ownerUsername} · {policy.ownerEmail}
           </p>
         </div>
         <span className={`badge badge-${policy.status.toLowerCase()}`}>
@@ -163,8 +191,13 @@ function AdminPolicyCard({
         </div>
       </div>
 
-      <div className="actions admin-actions">
-        {policy.status === "PENDING" && (
+      <div className="policy-guidance">
+        <span className="policy-guidance-label">{guidance.label}</span>
+        <p>{guidance.text}</p>
+      </div>
+
+      {policy.status === "PENDING" && (
+        <div className="actions admin-actions">
           <button
             className="btn btn-small btn-primary"
             type="button"
@@ -173,15 +206,8 @@ function AdminPolicyCard({
           >
             {updating ? "Activating…" : "Activate policy"}
           </button>
-        )}
-        <span className="muted small">
-          {policy.status === "PENDING"
-            ? "Pending — activate manually or wait for the yearly premium payment."
-            : policy.status === "ACTIVE"
-              ? "Active — cover dates set."
-              : "Claimed — closed to further payments and claims."}
-        </span>
-      </div>
+        </div>
+      )}
     </article>
   );
 }

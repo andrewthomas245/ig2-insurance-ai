@@ -30,8 +30,8 @@ export default function Login() {
       <div className="card auth-card">
         <h1>Welcome back</h1>
         <p className="muted">
-          Sign in to manage quotes, policies and claims, or to activate a pending policy
-          manually in the admin portal.
+          Sign in to manage your quotes, policies and claims. Staff accounts open the admin
+          portal.
         </p>
         <form onSubmit={submit} className="stack">
           <label className="field">
@@ -40,6 +40,7 @@ export default function Login() {
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               autoComplete="username"
+              autoFocus
               required
             />
           </label>

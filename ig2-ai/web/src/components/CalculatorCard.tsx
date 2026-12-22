@@ -70,8 +70,12 @@ export default function CalculatorCard({
             max={60}
             value={age}
             onChange={(event) => setAge(event.target.value)}
+            aria-describedby="calculator-age-hint"
             required
           />
+          <span className="field-hint" id="calculator-age-hint">
+            Between 10 and 60 years old.
+          </span>
         </label>
         <label className="field">
           <span>Sum insured (MMK)</span>
@@ -82,14 +86,23 @@ export default function CalculatorCard({
             step={100_000}
             value={sumInsured}
             onChange={(event) => setSumInsured(event.target.value)}
+            aria-describedby="calculator-sum-hint"
             required
           />
+          <span className="field-hint" id="calculator-sum-hint">
+            Between MMK 1,000,000 and MMK 50,000,000.
+          </span>
         </label>
         <label className="field">
-          <span>Term</span>
-          <select value={termYears} onChange={(event) => setTermYears(event.target.value)} required>
+          <span>Policy term</span>
+          <select
+            value={termYears}
+            onChange={(event) => setTermYears(event.target.value)}
+            aria-describedby="calculator-term-hint"
+            required
+          >
             <option value="" disabled>
-              Choose term
+              Choose policy term
             </option>
             {terms.map((term) => (
               <option key={term} value={term}>
@@ -97,6 +110,9 @@ export default function CalculatorCard({
               </option>
             ))}
           </select>
+          <span className="field-hint" id="calculator-term-hint">
+            Choose a 5, 7 or 10 year term.
+          </span>
         </label>
         <div className="calculator-actions">
           <button className="btn btn-primary" type="submit" disabled={busy}>
@@ -111,32 +127,37 @@ export default function CalculatorCard({
       {error && <div className="alert alert-error">{error}</div>}
 
       {result && (
-        <div className="result-grid" aria-live="polite">
-          <div className="stat">
-            <span className="muted small">Annual</span>
-            <strong>{formatMoney(result.annualPremium)}</strong>
+        <>
+          <div className="result-grid" aria-live="polite">
+            <div className="stat">
+              <span className="muted small">Annual payment</span>
+              <strong>{formatMoney(result.annualPremium)}</strong>
+            </div>
+            <div className="stat">
+              <span className="muted small">Monthly payment</span>
+              <strong>{formatMoney(result.monthlyPremium)}</strong>
+            </div>
+            <div className="stat">
+              <span className="muted small">Quarterly payment</span>
+              <strong>{formatMoney(result.quarterlyPremium)}</strong>
+            </div>
+            <div className="stat">
+              <span className="muted small">Semi-annual payment</span>
+              <strong>{formatMoney(result.semiAnnualPremium)}</strong>
+            </div>
+            <div className="stat">
+              <span className="muted small">Total over full term</span>
+              <strong>{formatMoney(result.totalPremium)}</strong>
+            </div>
+            <div className="stat">
+              <span className="muted small">Annual rate applied</span>
+              <strong>{(result.annualRate * 100).toFixed(2)}%</strong>
+            </div>
           </div>
-          <div className="stat">
-            <span className="muted small">Monthly</span>
-            <strong>{formatMoney(result.monthlyPremium)}</strong>
-          </div>
-          <div className="stat">
-            <span className="muted small">Quarterly</span>
-            <strong>{formatMoney(result.quarterlyPremium)}</strong>
-          </div>
-          <div className="stat">
-            <span className="muted small">Semi-annual</span>
-            <strong>{formatMoney(result.semiAnnualPremium)}</strong>
-          </div>
-          <div className="stat">
-            <span className="muted small">Total over term</span>
-            <strong>{formatMoney(result.totalPremium)}</strong>
-          </div>
-          <div className="stat">
-            <span className="muted small">Applied annual rate</span>
-            <strong>{(result.annualRate * 100).toFixed(2)}%</strong>
-          </div>
-        </div>
+          <p className="field-hint calculator-result-note">
+            Estimate only. Your final premium is calculated when you save a quote.
+          </p>
+        </>
       )}
     </div>
   );
