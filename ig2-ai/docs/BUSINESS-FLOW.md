@@ -433,30 +433,32 @@ Manual admin activation examples:
 ### Pending vs. Active vs. claim eligibility: scenario matrix
 
 Using the same 10-year example above (`annualPremium = 4,320,000.00`,
-`totalPremium = 43,200,000.00`) with **monthly** installments of `360,000.00`. “Months
-paid / left” is installment progress out of the 120 monthly installments for the 10-year
-term, not calendar time elapsed.
+`totalPremium = 43,200,000.00`) with **monthly** installments of `360,000.00`.
+Total amount to pay over the term is `annualPremium × termYears = 43,200,000.00`;
+remaining amount to pay = `totalPremium − totalPaid`. “Months paid / to pay (left)” is
+installment progress out of the 120 monthly installments for the 10-year term
+(`120 months to pay`), not calendar time elapsed.
 
-| Scenario | Payments recorded | Total paid (MMK) | Months paid / left | Status | Death / Permanently Disabled claim? | Maturity claim? | Result / error |
-|---|---|---|---|---|---|---|---|
-| Monthly quote just confirmed | 1 × 360,000 | 360,000.00 | 1 / 119 | `PENDING` (no dates) | No | No | Still below yearly premium; any claim → `422 POLICY_NOT_ACTIVE` |
-| 6 monthly installments paid | 6 × 360,000 | 2,160,000.00 | 6 / 114 | `PENDING` | No | No | Still below yearly premium; any claim → `422 POLICY_NOT_ACTIVE` |
-| 11 monthly installments paid | 11 × 360,000 | 3,960,000.00 | 11 / 109 | `PENDING` | No | No | One installment short of `annualPremium`; any claim → `422 POLICY_NOT_ACTIVE` |
-| 12th monthly installment posted | 12 × 360,000 | 4,320,000.00 | 12 / 108 | `ACTIVE` (dates set automatically) | **Yes** | No | Death/PD accepted (`201`, policy becomes `CLAIMED`); Maturity → `422 CLAIM_NOT_ELIGIBLE` because `totalPaid < totalPremium` |
-| 13th installment paid after auto-activation | 13 × 360,000 | 4,680,000.00 | 13 / 107 | `ACTIVE` (dates unchanged) | **Yes** | No | Payment accepted; `ACTIVE` status and cover dates never change; Maturity still → `422 CLAIM_NOT_ELIGIBLE` |
-| Admin activates manually after 1 installment | 1 × 360,000 | 360,000.00 | 1 / 119 | `ACTIVE` (dates filled by admin) | No | No | Yearly-premium gate still applies: any claim → `422 ANNUAL_PREMIUM_UNPAID` |
-| Admin activates manually after 11 installments | 11 × 360,000 | 3,960,000.00 | 11 / 109 | `ACTIVE` (dates filled by admin) | No | No | Any claim → `422 ANNUAL_PREMIUM_UNPAID`; a 12th payment reaches the yearly premium, keeps `ACTIVE`, preserves dates, and then Death/PD becomes eligible |
-| Full total premium paid | 120 × 360,000 | 43,200,000.00 | 120 / 0 | `ACTIVE` (dates unchanged) | **Yes** | **Yes** | Maturity accepted (`201`, policy becomes `CLAIMED`); while still `ACTIVE`, another payment → `422 POLICY_FULLY_PAID` |
-| Claim already submitted | Any eligible history | unchanged | unchanged | `CLAIMED` | No | No | Further payment → `422 POLICY_CLAIMED`; second claim → `409 CLAIM_EXISTS`; admin activation → `422 POLICY_CLAIMED` |
+| Scenario | Payments recorded | Total paid (MMK) | Total to pay over term (MMK) | Remaining to pay (MMK) | Months paid / to pay (left) | Status | Death / Permanently Disabled claim? | Maturity claim? | Result / error |
+|---|---|---|---|---|---|---|---|---|---|
+| Monthly quote just confirmed | 1 × 360,000 | 360,000.00 | 43,200,000.00 | 42,840,000.00 | 1 / 120 (119 left) | `PENDING` (no dates) | No | No | Still below yearly premium; any claim → `422 POLICY_NOT_ACTIVE` |
+| 6 monthly installments paid | 6 × 360,000 | 2,160,000.00 | 43,200,000.00 | 41,040,000.00 | 6 / 120 (114 left) | `PENDING` | No | No | Still below yearly premium; any claim → `422 POLICY_NOT_ACTIVE` |
+| 11 monthly installments paid | 11 × 360,000 | 3,960,000.00 | 43,200,000.00 | 39,240,000.00 | 11 / 120 (109 left) | `PENDING` | No | No | One installment short of `annualPremium`; any claim → `422 POLICY_NOT_ACTIVE` |
+| 12th monthly installment posted | 12 × 360,000 | 4,320,000.00 | 43,200,000.00 | 38,880,000.00 | 12 / 120 (108 left) | `ACTIVE` (dates set automatically) | **Yes** | No | Death/PD accepted (`201`, policy becomes `CLAIMED`); Maturity → `422 CLAIM_NOT_ELIGIBLE` because `totalPaid < totalPremium` |
+| 13th installment paid after auto-activation | 13 × 360,000 | 4,680,000.00 | 43,200,000.00 | 38,520,000.00 | 13 / 120 (107 left) | `ACTIVE` (dates unchanged) | **Yes** | No | Payment accepted; `ACTIVE` status and cover dates never change; Maturity still → `422 CLAIM_NOT_ELIGIBLE` |
+| Admin activates manually after 1 installment | 1 × 360,000 | 360,000.00 | 43,200,000.00 | 42,840,000.00 | 1 / 120 (119 left) | `ACTIVE` (dates filled by admin) | No | No | Yearly-premium gate still applies: any claim → `422 ANNUAL_PREMIUM_UNPAID` |
+| Admin activates manually after 11 installments | 11 × 360,000 | 3,960,000.00 | 43,200,000.00 | 39,240,000.00 | 11 / 120 (109 left) | `ACTIVE` (dates filled by admin) | No | No | Any claim → `422 ANNUAL_PREMIUM_UNPAID`; a 12th payment reaches the yearly premium, keeps `ACTIVE`, preserves dates, and then Death/PD becomes eligible |
+| Full total premium paid | 120 × 360,000 | 43,200,000.00 | 43,200,000.00 | 0.00 | 120 / 120 (0 left) | `ACTIVE` (dates unchanged) | **Yes** | **Yes** | Maturity accepted (`201`, policy becomes `CLAIMED`); while still `ACTIVE`, another payment → `422 POLICY_FULLY_PAID` |
+| Claim already submitted | Any eligible history | unchanged | 43,200,000.00 | unchanged | unchanged | `CLAIMED` | No | No | Further payment → `422 POLICY_CLAIMED`; second claim → `409 CLAIM_EXISTS`; admin activation → `422 POLICY_CLAIMED` |
 
 Activation timing by payment frequency (first installment recorded at confirm):
 
-| Frequency | First installment | Installments to reach `annualPremium` | Status immediately after confirm | Automatic `PENDING → ACTIVE` | Claim eligible after confirm? |
-|---|---|---|---|---|---|
-| `MONTHLY` | 360,000.00 (1/12) | 12 | `PENDING` | 12th payment | No — `422 POLICY_NOT_ACTIVE` |
-| `QUARTERLY` | 1,080,000.00 (1/4) | 4 | `PENDING` | 4th payment | No — `422 POLICY_NOT_ACTIVE` |
-| `SEMI_ANNUAL` | 2,160,000.00 (1/2) | 2 | `PENDING` | 2nd payment | No — `422 POLICY_NOT_ACTIVE` |
-| `ANNUAL` | 4,320,000.00 (1/1) | 1 | `ACTIVE` (dates set at confirm) | At confirmation | Death/PD **Yes**; Maturity No — `422 CLAIM_NOT_ELIGIBLE` until the full `43,200,000.00` term premium is paid |
+| Frequency | First installment (MMK) | Installments to reach `annualPremium` | Installments over full term | Months to pay (term) | Total to pay over term (MMK) | Status immediately after confirm | Automatic `PENDING → ACTIVE` | Claim eligible after confirm? |
+|---|---|---|---|---|---|---|---|---|
+| `MONTHLY` | 360,000.00 (1/12) | 12 | 120 | 120 | 43,200,000.00 | `PENDING` | 12th payment | No — `422 POLICY_NOT_ACTIVE` |
+| `QUARTERLY` | 1,080,000.00 (1/4) | 4 | 40 | 120 | 43,200,000.00 | `PENDING` | 4th payment | No — `422 POLICY_NOT_ACTIVE` |
+| `SEMI_ANNUAL` | 2,160,000.00 (1/2) | 2 | 20 | 120 | 43,200,000.00 | `PENDING` | 2nd payment | No — `422 POLICY_NOT_ACTIVE` |
+| `ANNUAL` | 4,320,000.00 (1/1) | 1 | 10 | 120 | 43,200,000.00 | `ACTIVE` (dates set at confirm) | At confirmation | Death/PD **Yes**; Maturity No — `422 CLAIM_NOT_ELIGIBLE` until the full `43,200,000.00` term premium is paid |
 
 Key takeaways:
 
