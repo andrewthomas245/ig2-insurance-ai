@@ -118,6 +118,8 @@ public class PolicyService {
                 policy.getEffectiveDate(),
                 policy.getEndDate(),
                 policy.getAnnualPremium(),
+                quote.getInstallmentPremium(),
+                quote.getTotalPremium(),
                 totalPaid(policy.getId()),
                 quote.getId(),
                 quote.getTermYears(),
@@ -142,7 +144,11 @@ public class PolicyService {
                 quote.getProductCode(),
                 policy.getEffectiveDate(),
                 policy.getEndDate(),
+                quote.getTermYears(),
+                quote.getPaymentFrequency(),
                 policy.getAnnualPremium(),
+                quote.getInstallmentPremium(),
+                quote.getTotalPremium(),
                 totalPaid,
                 policy.getCreatedAt()
         );

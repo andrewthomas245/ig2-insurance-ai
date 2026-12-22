@@ -2,14 +2,16 @@
 
 ## Can I change my payment frequency after the quote is issued?
 
-The frequency is part of the quote snapshot. Changing it requires a new quote. Premium
-amounts already paid remain on the policy ledger.
+While the quote is still a draft without a policy, edit the quote to change the frequency
+and the premium is recalculated. Once the policy has been issued the frequency is fixed;
+create a new quote instead. Premium amounts already paid remain on the policy ledger.
 
 ## What happens if I miss a premium?
 
-A policy stays **Pending** until a full annual premium has been received. Once active, missed
-installments are tracked on the ledger; persistent non-payment leads to **Lapsed** status.
-Cover is not backdated.
+A policy stays **Pending** until a full annual premium has been received. Once **Active**,
+each installment is recorded on the ledger up to the total premium for the term. Phase 1
+does not automatically lapse or expire a policy; a policy only moves to **Claimed** when a
+claim is submitted.
 
 ## Is the premium fixed for the whole term?
 

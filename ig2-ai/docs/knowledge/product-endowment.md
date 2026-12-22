@@ -10,7 +10,7 @@ level for the chosen term.
 
 - Entry age: 10 to 60 years.
 - Terms: 5, 7 or 10 years.
-- Minimum sum insured: 1,000,000 MMK; sums are quoted in MMK.
+- Minimum sum insured: 1,000,000 MMK; maximum sum insured: 50,000,000 MMK; sums are quoted in MMK.
 - The premium rate depends on entry age, term and the rate band in force at quotation.
 
 ## Premium payment frequencies
@@ -38,12 +38,16 @@ quote is rejected with `NO_RATE_FOR_BAND`. The application never returns a zero 
 ## Policy status
 
 - **Pending** — the quote has been confirmed and a policy number issued; cover has not started.
-- **Active** — at least one full annual premium has been paid; effective and end dates are set.
-- **Claimed** — a claim has been approved and the policy is being settled.
-- **Lapsed** — premiums were not maintained.
-- **Expired** — the term ended.
+- **Active** — a full annual premium has been paid; effective and end dates are set.
+- **Claimed** — a claim has been submitted; the policy is closed to further payments and claims.
+
+Payments can be made as installments (for example monthly, quarterly or semi-annually) up
+to the total premium for the term, using KBZ, AYA, CB or AGD, with a minimum payment of
+10,000 MMK and a maximum of the amount left to pay.
 
 ## Beneficiary
 
-A beneficiary must be named at quotation. The beneficiary receives the benefit on death of
-the insured. Address and beneficiary details are held as part of the quote record.
+One to three beneficiaries may be named at quotation. Each beneficiary has a relationship
+to the insured chosen from Spouse, Child, Parent, Grandparent, Sibling, Cousin, Pibling,
+Nibling or Friend. The beneficiary receives the benefit on death of the insured.
+Beneficiary details are held as part of the quote record, in the order entered.

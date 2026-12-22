@@ -9,6 +9,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -18,6 +19,9 @@ import java.util.List;
 import java.util.UUID;
 
 public final class PolicyDtos {
+
+    /** Claim types from the archived claim form; Maturity requires the total premium paid. */
+    public static final String CLAIM_TYPE_PATTERN = "Maturity|Permanently Disabled|Death";
 
     private PolicyDtos() {
     }
@@ -30,7 +34,11 @@ public final class PolicyDtos {
             String productCode,
             LocalDate effectiveDate,
             LocalDate endDate,
+            int termYears,
+            PaymentFrequency paymentFrequency,
             BigDecimal annualPremium,
+            BigDecimal installmentPremium,
+            BigDecimal totalPremium,
             BigDecimal totalPaid,
             Instant createdAt
     ) {
@@ -45,6 +53,8 @@ public final class PolicyDtos {
             LocalDate effectiveDate,
             LocalDate endDate,
             BigDecimal annualPremium,
+            BigDecimal installmentPremium,
+            BigDecimal totalPremium,
             BigDecimal totalPaid,
             UUID quoteId,
             int termYears,
@@ -56,7 +66,7 @@ public final class PolicyDtos {
     }
 
     public record PaymentRequest(
-            @NotNull @DecimalMin("1") @Digits(integer = 12, fraction = 2) BigDecimal amount,
+            @NotNull @DecimalMin("10000") @Digits(integer = 12, fraction = 2) BigDecimal amount,
             @NotNull PaymentMethod method,
             @NotBlank @Size(max = 80) String reference
     ) {
@@ -73,7 +83,10 @@ public final class PolicyDtos {
     }
 
     public record ClaimRequest(
-            @NotBlank @Size(min = 10, max = 1000) String reason
+            @NotBlank
+            @Pattern(regexp = CLAIM_TYPE_PATTERN,
+                    message = "claim type must be one of: Maturity, Permanently Disabled, Death")
+            String reason
     ) {
     }
 

@@ -33,31 +33,51 @@ import static org.assertj.core.api.Assertions.assertThat;
 )
 class ApiIntegrationTest {
 
-    private static final String QUOTE_JSON = """
-            {
-              "productCode": "ENDOWMENT",
-              "sumInsured": 50000000,
-              "termYears": 10,
-              "paymentFrequency": "ANNUAL",
-              "insuredName": "Test User",
-              "gender": "MALE",
-              "dateOfBirth": "1996-01-01",
-              "nrc": "12/ABC(N)123456",
-              "occupation": "Engineer",
-              "contactPhone": "+959123456789",
-              "address": {
-                "residenceNo": "1",
-                "roadStreet": "Main Road",
-                "township": "Hlaing",
-                "city": "Yangon"
-              },
-              "beneficiary": {
+    private static final String QUOTE_JSON = quoteJson("""
+            [
+              {
                 "name": "Test Beneficiary",
                 "gender": "FEMALE",
-                "relationship": "Spouse"
+                "nrc": "12/XYZ(N)123456",
+                "relationship": "Spouse",
+                "phone": "+959111111111",
+                "address": "Yangon"
+              },
+              {
+                "name": "Second Beneficiary",
+                "relationship": "Child"
+              },
+              {
+                "name": "Third Beneficiary",
+                "gender": "MALE",
+                "relationship": "Parent"
               }
-            }
-            """;
+            ]
+            """);
+
+    private static String quoteJson(String beneficiaries) {
+        return """
+                {
+                  "productCode": "ENDOWMENT",
+                  "sumInsured": 50000000,
+                  "termYears": 10,
+                  "paymentFrequency": "ANNUAL",
+                  "insuredName": "Test User",
+                  "gender": "MALE",
+                  "dateOfBirth": "1996-01-01",
+                  "nrc": "12/ABC(N)123456",
+                  "occupation": "Engineer",
+                  "contactPhone": "+959123456789",
+                  "address": {
+                    "residenceNo": "1",
+                    "roadStreet": "Main Road",
+                    "township": "Hlaing",
+                    "city": "Yangon"
+                  },
+                  "beneficiaries": %s
+                }
+                """.formatted(beneficiaries);
+    }
 
     @Value("${local.server.port}")
     private int port;
@@ -86,6 +106,10 @@ class ApiIntegrationTest {
 
         HttpResponse<String> quote = send("POST", "/api/quotes", QUOTE_JSON, token);
         assertThat(quote.statusCode()).isEqualTo(201);
+        assertThat(quote.body()).contains("\"beneficiaries\":[");
+        assertThat(quote.body()).contains("\"name\":\"Test Beneficiary\"", "\"relationship\":\"Spouse\"");
+        assertThat(quote.body()).contains("\"name\":\"Second Beneficiary\"", "\"relationship\":\"Child\"");
+        assertThat(quote.body()).contains("\"name\":\"Third Beneficiary\"", "\"relationship\":\"Parent\"");
         String quoteId = jsonString(quote.body(), "id");
 
         HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, token);
@@ -95,7 +119,7 @@ class ApiIntegrationTest {
         String policyNumber = jsonString(policy.body(), "policyNumber");
 
         HttpResponse<String> payment = send("POST", "/api/policies/" + policyId + "/payments", """
-                {"amount":4320000.00,"method":"CARD","reference":"PAY-%s"}
+                {"amount":4320000.00,"method":"KBZ","reference":"PAY-%s"}
                 """.formatted(UUID.randomUUID()), token);
         assertThat(payment.statusCode()).isEqualTo(201);
 
@@ -106,10 +130,140 @@ class ApiIntegrationTest {
         assertThat(active.body()).contains("4320000");
 
         HttpResponse<String> claim = send("POST", "/api/policies/" + policyId + "/claims", """
-                {"reason":"Hospitalisation after a road accident"}
+                {"reason":"Death"}
                 """, token);
         assertThat(claim.statusCode()).isEqualTo(201);
         assertThat(claim.body()).contains("\"status\":\"SUBMITTED\"");
+
+        HttpResponse<String> claimed = send("GET", "/api/policies/" + policyId, null, token);
+        assertThat(claimed.body()).contains("\"status\":\"CLAIMED\"");
+
+        HttpResponse<String> duplicateClaim = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Death"}
+                """, token);
+        assertThat(duplicateClaim.statusCode()).isEqualTo(409);
+        assertThat(duplicateClaim.body()).contains("CLAIM_EXISTS");
+
+        HttpResponse<String> payAfterClaim = send("POST", "/api/policies/" + policyId + "/payments", """
+                {"amount":10000.00,"method":"KBZ","reference":"PAY-%s"}
+                """.formatted(UUID.randomUUID()), token);
+        assertThat(payAfterClaim.statusCode()).isEqualTo(422);
+        assertThat(payAfterClaim.body()).contains("POLICY_CLAIMED");
+    }
+
+    @Test
+    void canEditDraftQuoteUntilPolicyIssued() throws Exception {
+        String token = register("edit");
+
+        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, token);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String quoteId = jsonString(created.body(), "id");
+
+        String edited = quoteJson("""
+                [{"name": "Replaced Beneficiary", "relationship": "Friend"}]
+                """)
+                .replace("\"insuredName\": \"Test User\"", "\"insuredName\": \"Edited User\"")
+                .replace("\"sumInsured\": 50000000", "\"sumInsured\": 30000000");
+
+        HttpResponse<String> updated = send("PUT", "/api/quotes/" + quoteId, edited, token);
+        assertThat(updated.statusCode()).isEqualTo(200);
+        assertThat(updated.body()).contains("\"insuredName\":\"Edited User\"");
+        assertThat(updated.body()).contains("\"name\":\"Replaced Beneficiary\"");
+        assertThat(updated.body()).doesNotContain("Second Beneficiary");
+        assertThat(updated.body()).contains("\"annualPremium\":2592000.00");
+
+        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, token);
+        assertThat(policy.statusCode()).isEqualTo(201);
+
+        HttpResponse<String> blocked = send("PUT", "/api/quotes/" + quoteId, edited, token);
+        assertThat(blocked.statusCode()).isEqualTo(422);
+        assertThat(blocked.body()).contains("QUOTE_HAS_POLICY");
+    }
+
+    @Test
+    void paymentsFollowLegacyInstallmentAndCapRules() throws Exception {
+        String token = register("pay");
+        HttpResponse<String> created = send("POST", "/api/quotes", QUOTE_JSON, token);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String quoteId = jsonString(created.body(), "id");
+
+        HttpResponse<String> policy = send("POST", "/api/quotes/" + quoteId + "/confirm", null, token);
+        assertThat(policy.statusCode()).isEqualTo(201);
+        String policyId = jsonString(policy.body(), "id");
+        assertThat(policy.body()).contains("\"totalPremium\":43200000.00");
+
+        // Partial payments keep the policy PENDING.
+        HttpResponse<String> first = pay(policyId, "1000000.00", "KBZ", token);
+        assertThat(first.statusCode()).isEqualTo(201);
+        HttpResponse<String> afterFirst = send("GET", "/api/policies/" + policyId, null, token);
+        assertThat(afterFirst.body()).contains("\"status\":\"PENDING\"");
+        assertThat(afterFirst.body()).contains("\"totalPaid\":1000000.00");
+
+        // Reaching a full annual premium activates it for one term.
+        HttpResponse<String> second = pay(policyId, "3320000.00", "AYA", token);
+        assertThat(second.statusCode()).isEqualTo(201);
+        HttpResponse<String> active = send("GET", "/api/policies/" + policyId, null, token);
+        assertThat(active.body()).contains("\"status\":\"ACTIVE\"");
+        assertThat(active.body()).contains("\"totalPaid\":4320000.00");
+
+        HttpResponse<String> third = pay(policyId, "10000.00", "CB", token);
+        assertThat(third.statusCode()).isEqualTo(201);
+
+        // Cannot pay more than the amount left to pay (43,200,000 - 4,330,000 = 38,870,000).
+        HttpResponse<String> tooMuch = pay(policyId, "38880000.00", "AGD", token);
+        assertThat(tooMuch.statusCode()).isEqualTo(422);
+        assertThat(tooMuch.body()).contains("PAYMENT_EXCEEDS_BALANCE");
+
+        // Maturity claim is refused until the total premium has been paid.
+        HttpResponse<String> earlyMaturity = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Maturity"}
+                """, token);
+        assertThat(earlyMaturity.statusCode()).isEqualTo(422);
+        assertThat(earlyMaturity.body()).contains("CLAIM_NOT_ELIGIBLE");
+
+        HttpResponse<String> finalPayment = pay(policyId, "38870000.00", "AGD", token);
+        assertThat(finalPayment.statusCode()).isEqualTo(201);
+
+        HttpResponse<String> fullyPaid = pay(policyId, "10000.00", "KBZ", token);
+        assertThat(fullyPaid.statusCode()).isEqualTo(422);
+        assertThat(fullyPaid.body()).contains("POLICY_FULLY_PAID");
+
+        HttpResponse<String> maturity = send("POST", "/api/policies/" + policyId + "/claims", """
+                {"reason":"Maturity"}
+                """, token);
+        assertThat(maturity.statusCode()).isEqualTo(201);
+        assertThat(maturity.body()).contains("\"reason\":\"Maturity\"");
+    }
+
+    @Test
+    void rejectsMoreThanThreeBeneficiaries() throws Exception {
+        String token = register("limit");
+        String four = """
+                [
+                  {"name": "B1", "relationship": "Spouse"},
+                  {"name": "B2", "relationship": "Child"},
+                  {"name": "B3", "relationship": "Parent"},
+                  {"name": "B4", "relationship": "Friend"}
+                ]
+                """;
+
+        HttpResponse<String> response = send("POST", "/api/quotes", quoteJson(four), token);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("VALIDATION_FAILED");
+    }
+
+    @Test
+    void rejectsRelationshipOutsideDropdownOptions() throws Exception {
+        String token = register("rel");
+        String invalid = """
+                [{"name": "Only Beneficiary", "relationship": "Neighbour"}]
+                """;
+
+        HttpResponse<String> response = send("POST", "/api/quotes", quoteJson(invalid), token);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("VALIDATION_FAILED");
     }
 
     @Test
@@ -123,6 +277,13 @@ class ApiIntegrationTest {
         HttpResponse<String> attempt = send("GET", "/api/quotes/" + quoteId, null, otherToken);
 
         assertThat(attempt.statusCode()).isEqualTo(404);
+    }
+
+    private HttpResponse<String> pay(String policyId, String amount, String method, String token) throws Exception {
+        String body = """
+                {"amount":%s,"method":"%s","reference":"PAY-%s"}
+                """.formatted(amount, method, UUID.randomUUID());
+        return send("POST", "/api/policies/" + policyId + "/payments", body, token);
     }
 
     private String register(String prefix) throws Exception {

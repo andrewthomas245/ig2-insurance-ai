@@ -1,8 +1,8 @@
 export type Gender = "MALE" | "FEMALE" | "OTHER";
 export type PaymentFrequency = "MONTHLY" | "QUARTERLY" | "SEMI_ANNUAL" | "ANNUAL";
 export type QuoteStatus = "DRAFT" | "POLICY_ISSUED" | "CANCELLED";
-export type PolicyStatus = "PENDING" | "ACTIVE" | "CLAIMED" | "LAPSED" | "EXPIRED";
-export type PaymentMethod = "CARD" | "BANK_TRANSFER" | "MOBILE_WALLET" | "CASH";
+export type PolicyStatus = "PENDING" | "ACTIVE" | "CLAIMED";
+export type PaymentMethod = "KBZ" | "AYA" | "CB" | "AGD";
 export type PaymentStatus = "RECORDED" | "REVERSED";
 export type ClaimStatus = "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "PAID";
 
@@ -41,6 +41,15 @@ export interface PremiumBreakdown {
   currency: string;
 }
 
+export interface Beneficiary {
+  name: string;
+  gender: Gender | null;
+  nrc: string | null;
+  relationship: string;
+  phone: string | null;
+  address: string | null;
+}
+
 export interface QuoteSummary {
   id: string;
   insuredName: string;
@@ -50,6 +59,7 @@ export interface QuoteSummary {
   paymentFrequency: PaymentFrequency;
   annualPremium: number;
   status: QuoteStatus;
+  beneficiaries: Beneficiary[];
   createdAt: string;
 }
 
@@ -76,14 +86,7 @@ export interface QuoteDetail {
     township: string;
     city: string;
   };
-  beneficiary: {
-    name: string;
-    gender: Gender | null;
-    nrc: string | null;
-    relationship: string;
-    phone: string | null;
-    address: string | null;
-  };
+  beneficiaries: Beneficiary[];
   sumInsured: number;
   termYears: number;
   paymentFrequency: PaymentFrequency;
@@ -104,7 +107,11 @@ export interface PolicySummary {
   productCode: string;
   effectiveDate: string | null;
   endDate: string | null;
+  termYears: number;
+  paymentFrequency: PaymentFrequency;
   annualPremium: number;
+  installmentPremium: number;
+  totalPremium: number;
   totalPaid: number;
   createdAt: string;
 }
@@ -130,8 +137,6 @@ export interface ClaimDto {
 
 export interface PolicyDetail extends PolicySummary {
   quoteId: string;
-  termYears: number;
-  paymentFrequency: PaymentFrequency;
   payments: PaymentDto[];
   claims: ClaimDto[];
 }
@@ -154,12 +159,12 @@ export interface CreateQuoteInput {
     township: string;
     city: string;
   };
-  beneficiary: {
+  beneficiaries: {
     name: string;
-    gender: Gender;
+    gender?: Gender;
     nrc?: string;
     relationship: string;
     phone?: string;
     address?: string;
-  };
+  }[];
 }

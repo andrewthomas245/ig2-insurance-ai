@@ -1,8 +1,9 @@
 package com.ig2.insurance.domain.payment;
 
+/** Payment channels offered by the 2019 app (KBZ, AYA, CB, AGD banks). */
 public enum PaymentMethod {
-    CARD,
-    BANK_TRANSFER,
-    MOBILE_WALLET,
-    CASH
+    KBZ,
+    AYA,
+    CB,
+    AGD
 }

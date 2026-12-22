@@ -1,6 +1,7 @@
 package com.ig2.insurance.api.dto;
 
 import com.ig2.insurance.domain.quote.PaymentFrequency;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -32,7 +33,8 @@ public final class ProductDtos {
             @NotBlank String productCode,
             @NotNull @Min(0) @Max(100) Integer age,
             @NotNull @Min(1) @Max(30) Integer termYears,
-            @NotNull @DecimalMin("1000000") @Digits(integer = 12, fraction = 2) BigDecimal sumInsured
+            @NotNull @DecimalMin("1000000") @DecimalMax("50000000")
+            @Digits(integer = 12, fraction = 2) BigDecimal sumInsured
     ) {
     }
 }

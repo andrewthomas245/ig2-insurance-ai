@@ -9,6 +9,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Beneficiary value object stored in the quote_beneficiary collection table.
+ * A quote carries between 1 and 3 beneficiaries, ordered by sort_order.
+ */
 @Embeddable
 @Getter
 @Setter
@@ -16,22 +20,22 @@ import lombok.Setter;
 @AllArgsConstructor
 public class Beneficiary {
 
-    @Column(name = "beneficiary_name", nullable = false, length = 120)
+    @Column(name = "name", nullable = false, length = 120)
     private String name;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "beneficiary_gender", length = 10)
+    @Column(name = "gender", length = 10)
     private Gender gender;
 
-    @Column(name = "beneficiary_nrc", length = 40)
+    @Column(name = "nrc", length = 40)
     private String nrc;
 
-    @Column(name = "beneficiary_relationship", length = 60)
+    @Column(name = "relationship", nullable = false, length = 60)
     private String relationship;
 
-    @Column(name = "beneficiary_phone", length = 30)
+    @Column(name = "phone", length = 30)
     private String phone;
 
-    @Column(name = "beneficiary_address", length = 200)
+    @Column(name = "address", length = 200)
     private String address;
 }

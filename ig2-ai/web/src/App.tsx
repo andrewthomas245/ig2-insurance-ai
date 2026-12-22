@@ -97,6 +97,14 @@ export default function App() {
             }
           />
           <Route
+            path="/quotes/:id/edit"
+            element={
+              <Protected>
+                <NewQuote />
+              </Protected>
+            }
+          />
+          <Route
             path="/policies"
             element={
               <Protected>

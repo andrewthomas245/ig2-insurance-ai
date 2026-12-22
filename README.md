@@ -113,12 +113,12 @@ Register a user in the UI, then create a quote and confirm it.
 | GET | `/api/products` | public | product metadata |
 | POST | `/api/products/premium` | public | premium calculator |
 | GET/POST | `/api/quotes` | JWT | list / create draft quote |
-| GET/DELETE | `/api/quotes/{id}` | JWT | detail / soft-delete draft |
+| GET/PUT/DELETE | `/api/quotes/{id}` | JWT | detail / edit draft / soft-delete draft |
 | POST | `/api/quotes/{id}/confirm` | JWT | issue a `PENDING` policy |
 | GET | `/api/policies` | JWT | list policies (with total paid) |
 | GET | `/api/policies/{id}` | JWT | policy detail + payments + claims |
 | POST/GET | `/api/policies/{id}/payments` | JWT | record / list premium payments |
-| POST/GET | `/api/policies/{id}/claims` | JWT | submit / list claims |
+| POST/GET | `/api/policies/{id}/claims` | JWT | submit the single claim (closes policy) / list |
 
 All money is `BigDecimal`; the LLM (Phase 2) never computes premiums — it calls `POST /api/products/premium`.
 Full request/response shapes and error codes are in [`ig2-ai/docs/SPEC.md`](ig2-ai/docs/SPEC.md).
@@ -214,9 +214,10 @@ Last verified: **2026-12-22** (local H2 profile, Windows, JDK 21.0.13, Maven 3.9
 
 | Check | Result |
 |---|---|
-| `ig2-ai/backend/mvnw.cmd verify` | 7 tests, 1 skipped (Docker-gated Postgres smoke test) |
+| `ig2-ai/backend/mvnw.cmd verify` | 11 tests, 1 skipped (Docker-gated Postgres smoke test) |
 | `ig2-ai/web/npm run build` | TypeScript + Vite build clean |
-| End-to-end API test | register → quote → confirm → pay → activate → claim |
+| End-to-end API test | register → quote → confirm → pay → activate → claim → policy `CLAIMED` |
+| Flow-parity tests | quote edit before/after policy; installment payments, balance cap, fully-paid cap; single claim + Maturity eligibility |
 | Ownership regression | a second user gets 404 on another user's quote |
 | IDE-equivalent run | `mvn spring-boot:run` with the `local` profile: starts, health 200, `demo` login OK |
 | Local jar run | `java -jar … --spring.profiles.active=local --server.port=8081`: health 200, SPA + API reachable |
@@ -233,8 +234,8 @@ known design issues:
 |---|---|
 | `Quotes` entity, `if/else` premium ladder | `Quote` + `premium_rate` table + `PremiumCalculator` |
 | `Users`, BCrypt, `WebSecurityConfigurerAdapter`, CSRF off | `AppUser`, SecurityFilterChain, stateless JWT, CSRF N/A |
-| `Addresses`/`Benificiaries` 1-1 tables keyed by quote id | `@Embeddable` value objects owned by `Quote` |
-| `Policies`, `Payments`, `Claims` | Same aggregates, real status enums, multiple claims per policy |
+| `Addresses`/`Benificiaries` 1-1 tables keyed by quote id | `@Embeddable` address + up to 3 beneficiaries in `quote_beneficiary` |
+| `Policies`, `Payments`, `Claims` | Same aggregates: `PENDING → ACTIVE → CLAIMED`, installment payments via KBZ/AYA/CB/AGD with caps, single claim per policy closes it |
 | JSF `p:wizard` screens | Multi-step React forms |
 | `ddl-auto=update`, `double` money, `java.util.Date` | Flyway, `BigDecimal`, `java.time` |
 | IDOR-prone `fetchBy*` lookups | Every repository query scoped by `user_id` |

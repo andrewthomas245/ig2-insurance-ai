@@ -2,7 +2,9 @@ package com.ig2.insurance.domain.quote;
 
 import com.ig2.insurance.domain.BaseEntity;
 import com.ig2.insurance.domain.user.AppUser;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -10,6 +12,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,6 +22,8 @@ import org.hibernate.annotations.SQLRestriction;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "quote")
@@ -63,8 +68,10 @@ public class Quote extends BaseEntity {
     @Embedded
     private Address address;
 
-    @Embedded
-    private Beneficiary beneficiary;
+    @ElementCollection
+    @CollectionTable(name = "quote_beneficiary", joinColumns = @JoinColumn(name = "quote_id"))
+    @OrderColumn(name = "sort_order")
+    private List<Beneficiary> beneficiaries = new ArrayList<>();
 
     @Column(name = "sum_insured", nullable = false, precision = 14, scale = 2)
     private BigDecimal sumInsured;

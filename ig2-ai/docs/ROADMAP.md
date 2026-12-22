@@ -9,9 +9,9 @@ Status legend: ✅ done · 🔄 in progress · ⏳ planned
 - [x] Postgres schema via Flyway; `premium_rate` seeded from the legacy ladder
 - [x] Deterministic `PremiumCalculator` with unit tests
 - [x] JWT register/login/me
-- [x] Quote create/list/get/delete/confirm with ownership checks
-- [x] Policy list/detail, payment ledger, activation on full annual premium
-- [x] Claim submission for active policies
+- [x] Quote create/edit/list/get/delete/confirm with ownership checks and 1–3 beneficiaries
+- [x] Policy list/detail, installment payment ledger (KBZ/AYA/CB/AGD, caps), activation on full annual premium
+- [x] Single claim per policy (Death / Permanently Disabled / Maturity); policy becomes `CLAIMED`
 - [x] React 19 SPA: calculator, auth, quotes, new quote, policies
 - [x] Dockerfile, Cloud Run manifest, GH Actions CI/deploy, Dependabot
 - [x] Testcontainers smoke test (Flyway + Hibernate validate)

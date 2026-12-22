@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface ClaimRepository extends JpaRepository<Claim, UUID> {
 
     List<Claim> findAllByPolicyIdOrderBySubmittedAtDesc(UUID policyId);
+
+    boolean existsByPolicyId(UUID policyId);
 }

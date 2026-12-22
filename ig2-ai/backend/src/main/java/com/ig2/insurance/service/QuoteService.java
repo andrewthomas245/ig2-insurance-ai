@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,14 +56,35 @@ public class QuoteService {
 
     @Transactional
     public QuoteDtos.Detail create(QuoteDtos.CreateRequest request) {
-        String productCode = catalog.get(request.productCode()).code();
         AppUser user = currentUser.require();
+        Quote quote = new Quote();
+        quote.setUser(user);
+        apply(quote, request);
+        quotes.save(quote);
+        return toDetail(quote, Optional.empty());
+    }
 
+    /**
+     * Edit a quote while no policy has been issued for it (legacy: edit allowed until
+     * "Buy Policy"). Premium and beneficiaries are recalculated/replaced and the quote
+     * stays in DRAFT.
+     */
+    @Transactional
+    public QuoteDtos.Detail update(UUID id, QuoteDtos.CreateRequest request) {
+        Quote quote = requireOwned(id);
+        if (quote.getStatus() != QuoteStatus.DRAFT || policies.existsByQuoteId(id)) {
+            throw new DomainException("QUOTE_HAS_POLICY", "This quote can't be edited because a policy already exists for it");
+        }
+        apply(quote, request);
+        quotes.save(quote);
+        return toDetail(quote, Optional.empty());
+    }
+
+    private void apply(Quote quote, QuoteDtos.CreateRequest request) {
+        String productCode = catalog.get(request.productCode()).code();
         int age = Period.between(request.dateOfBirth(), LocalDate.now(ZoneOffset.UTC)).getYears();
         PremiumBreakdown premium = calculator.calculate(productCode, age, request.termYears(), request.sumInsured());
 
-        Quote quote = new Quote();
-        quote.setUser(user);
         quote.setProductCode(productCode);
         quote.setInsuredName(request.insuredName());
         quote.setGender(request.gender());
@@ -78,14 +100,10 @@ public class QuoteService {
                 request.address().township(),
                 request.address().city()
         ));
-        quote.setBeneficiary(new Beneficiary(
-                request.beneficiary().name(),
-                request.beneficiary().gender(),
-                request.beneficiary().nrc(),
-                request.beneficiary().relationship(),
-                request.beneficiary().phone(),
-                request.beneficiary().address()
-        ));
+        List<Beneficiary> beneficiaries = request.beneficiaries().stream()
+                .map(QuoteService::toBeneficiary)
+                .toList();
+        quote.setBeneficiaries(new ArrayList<>(beneficiaries));
         quote.setSumInsured(request.sumInsured());
         quote.setTermYears(request.termYears());
         quote.setPaymentFrequency(request.paymentFrequency());
@@ -94,9 +112,6 @@ public class QuoteService {
         quote.setInstallmentPremium(installment(premium, request.paymentFrequency()));
         quote.setTotalPremium(premium.totalPremium());
         quote.setStatus(QuoteStatus.DRAFT);
-
-        quotes.save(quote);
-        return toDetail(quote, Optional.empty());
     }
 
     public List<QuoteDtos.Summary> list() {
@@ -149,13 +164,13 @@ public class QuoteService {
                 quote.getPaymentFrequency(),
                 quote.getAnnualPremium(),
                 quote.getStatus(),
+                toBeneficiaryDtos(quote.getBeneficiaries()),
                 quote.getCreatedAt()
         );
     }
 
     private static QuoteDtos.Detail toDetail(Quote quote, Optional<Policy> policy) {
         Address address = quote.getAddress();
-        Beneficiary beneficiary = quote.getBeneficiary();
 
         return new QuoteDtos.Detail(
                 quote.getId(),
@@ -174,14 +189,7 @@ public class QuoteService {
                         address.getTownship(),
                         address.getCity()
                 ),
-                new QuoteDtos.BeneficiaryDto(
-                        beneficiary.getName(),
-                        beneficiary.getGender(),
-                        beneficiary.getNrc(),
-                        beneficiary.getRelationship(),
-                        beneficiary.getPhone(),
-                        beneficiary.getAddress()
-                ),
+                toBeneficiaryDtos(quote.getBeneficiaries()),
                 quote.getSumInsured(),
                 quote.getTermYears(),
                 quote.getPaymentFrequency(),
@@ -193,5 +201,29 @@ public class QuoteService {
                 quote.getCreatedAt(),
                 policy.map(p -> new QuoteDtos.PolicyRef(p.getId(), p.getPolicyNumber(), p.getStatus())).orElse(null)
         );
+    }
+
+    private static Beneficiary toBeneficiary(QuoteDtos.BeneficiaryDto dto) {
+        return new Beneficiary(
+                dto.name(),
+                dto.gender(),
+                dto.nrc(),
+                dto.relationship(),
+                dto.phone(),
+                dto.address()
+        );
+    }
+
+    private static List<QuoteDtos.BeneficiaryDto> toBeneficiaryDtos(List<Beneficiary> beneficiaries) {
+        return beneficiaries.stream()
+                .map(beneficiary -> new QuoteDtos.BeneficiaryDto(
+                        beneficiary.getName(),
+                        beneficiary.getGender(),
+                        beneficiary.getNrc(),
+                        beneficiary.getRelationship(),
+                        beneficiary.getPhone(),
+                        beneficiary.getAddress()
+                ))
+                .toList();
     }
 }

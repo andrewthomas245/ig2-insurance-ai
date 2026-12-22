@@ -33,11 +33,22 @@ public class PaymentService {
     public PolicyDtos.PaymentDto record(UUID policyId, PolicyDtos.PaymentRequest request) {
         Policy policy = policyService.requireOwned(policyId);
 
-        if (policy.getStatus() == PolicyStatus.CLAIMED
-                || policy.getStatus() == PolicyStatus.LAPSED
-                || policy.getStatus() == PolicyStatus.EXPIRED) {
-            throw new DomainException("POLICY_NOT_PAYABLE", "This policy no longer accepts payments");
+        if (policy.getStatus() == PolicyStatus.CLAIMED) {
+            throw new DomainException("POLICY_CLAIMED", "This policy is already claimed; no further premiums are accepted");
         }
+
+        BigDecimal totalPremium = policy.getQuote().getTotalPremium();
+        BigDecimal alreadyPaid = policyService.totalPaid(policyId);
+        if (alreadyPaid.compareTo(totalPremium) >= 0) {
+            throw new DomainException("POLICY_FULLY_PAID", "You have already paid the premium in full");
+        }
+
+        BigDecimal remaining = totalPremium.subtract(alreadyPaid);
+        if (request.amount().compareTo(remaining) > 0) {
+            throw new DomainException("PAYMENT_EXCEEDS_BALANCE",
+                    "Payment amount exceeds the amount left to pay: " + remaining);
+        }
+
         if (payments.existsByReference(request.reference())) {
             throw new ConflictException("DUPLICATE_REFERENCE", "A payment with this reference already exists");
         }
@@ -51,7 +62,7 @@ public class PaymentService {
         payment.setPaidAt(Instant.now());
         payments.save(payment);
 
-        BigDecimal totalPaid = policyService.totalPaid(policyId);
+        BigDecimal totalPaid = alreadyPaid.add(request.amount());
         if (policy.getStatus() == PolicyStatus.PENDING
                 && totalPaid.compareTo(policy.getAnnualPremium()) >= 0) {
             LocalDate start = LocalDate.now(ZoneOffset.UTC);

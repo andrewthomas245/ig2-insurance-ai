@@ -332,6 +332,52 @@ textarea:focus {
   gap: 1rem;
 }
 
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.section-head h2 {
+  margin: 0 0 0.2rem;
+}
+
+.section-head p {
+  margin: 0;
+}
+
+.beneficiary-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.beneficiary-block {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem;
+  background: #fbfdff;
+}
+
+.beneficiary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.beneficiary-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.beneficiary-limit {
+  margin: 0.75rem 0 0;
+}
+
 .form-actions {
   display: flex;
   justify-content: flex-end;

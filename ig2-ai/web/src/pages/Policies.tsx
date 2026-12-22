@@ -53,6 +53,8 @@ export default function Policies() {
 
 function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (message: string) => void }) {
   const [action, setAction] = useState<"pay" | "claim" | null>(null);
+  const fullyPaid = policy.totalPaid >= policy.totalPremium;
+  const canPay = (policy.status === "PENDING" || policy.status === "ACTIVE") && !fullyPaid;
 
   return (
     <article className="card policy-card">
@@ -70,10 +72,14 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
         <div>
           <span className="muted small">Annual premium</span>
           <strong>{formatMoney(policy.annualPremium)}</strong>
+          <span className="muted small">
+            {titleCase(policy.paymentFrequency)} · {formatMoney(policy.installmentPremium)} installment
+          </span>
         </div>
         <div>
           <span className="muted small">Total paid</span>
           <strong>{formatMoney(policy.totalPaid)}</strong>
+          <span className="muted small">of {formatMoney(policy.totalPremium)}</span>
         </div>
         <div>
           <span className="muted small">Cover period</span>
@@ -84,7 +90,7 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
       </div>
 
       <div className="actions">
-        {(policy.status === "PENDING" || policy.status === "ACTIVE") && (
+        {canPay && (
           <button
             className="btn btn-small"
             type="button"
@@ -92,6 +98,9 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
           >
             Record payment
           </button>
+        )}
+        {fullyPaid && policy.status !== "CLAIMED" && (
+          <span className="muted small">Premium paid in full</span>
         )}
         {policy.status === "ACTIVE" && (
           <button
@@ -127,9 +136,10 @@ function PolicyCard({ policy, onChanged }: { policy: PolicySummary; onChanged: (
 }
 
 function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => void }) {
-  const remaining = Math.max(policy.annualPremium - policy.totalPaid, 1);
-  const [amount, setAmount] = useState(remaining);
-  const [method, setMethod] = useState<PaymentMethod>("CARD");
+  const remaining = Math.max(policy.totalPremium - policy.totalPaid, 0);
+  const defaultAmount = Math.min(Math.max(policy.installmentPremium, 10_000), remaining);
+  const [amount, setAmount] = useState(defaultAmount);
+  const [method, setMethod] = useState<PaymentMethod>("KBZ");
   const [reference, setReference] = useState(() => `PAY-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
 
   const pay = useMutation({
@@ -149,20 +159,22 @@ function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => 
         <span>Amount (MMK)</span>
         <input
           type="number"
-          min={1}
+          min={10_000}
+          max={remaining}
           step={1000}
           value={amount}
           onChange={(event) => setAmount(Number(event.target.value))}
           required
         />
+        <span className="muted small">Amount left: {formatMoney(remaining)}</span>
       </label>
       <label className="field">
-        <span>Method</span>
+        <span>Bank / method</span>
         <select value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
-          <option value="CARD">Card</option>
-          <option value="BANK_TRANSFER">Bank transfer</option>
-          <option value="MOBILE_WALLET">Mobile wallet</option>
-          <option value="CASH">Cash</option>
+          <option value="KBZ">KBZ</option>
+          <option value="AYA">AYA</option>
+          <option value="CB">CB</option>
+          <option value="AGD">AGD</option>
         </select>
       </label>
       <label className="field">
@@ -178,10 +190,14 @@ function PaymentForm({ policy, onDone }: { policy: PolicySummary; onDone: () => 
 }
 
 function ClaimForm({ policy, onDone }: { policy: PolicySummary; onDone: () => void }) {
-  const [reason, setReason] = useState("");
+  const fullyPaid = policy.totalPaid >= policy.totalPremium;
+  const claimTypes = fullyPaid
+    ? ["Maturity", "Permanently Disabled", "Death"]
+    : ["Permanently Disabled", "Death"];
+  const [claimType, setClaimType] = useState("");
 
   const claim = useMutation({
-    mutationFn: () => api.claim(policy.id, { reason }),
+    mutationFn: () => api.claim(policy.id, { reason: claimType }),
     onSuccess: onDone
   });
 
@@ -194,17 +210,24 @@ function ClaimForm({ policy, onDone }: { policy: PolicySummary; onDone: () => vo
       }}
     >
       <label className="field grow">
-        <span>Claim reason (min 10 characters)</span>
-        <textarea
-          rows={3}
-          minLength={10}
-          maxLength={1000}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          required
-        />
+        <span>Claim type</span>
+        <select required value={claimType} onChange={(event) => setClaimType(event.target.value)}>
+          <option value="" disabled>
+            Select claim type
+          </option>
+          {claimTypes.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
+        </select>
+        <span className="muted small">
+          {fullyPaid
+            ? "Total premium paid in full: Maturity, Permanently Disabled or Death."
+            : "A claim closes the policy. Maturity requires the total premium paid in full."}
+        </span>
       </label>
-      <button className="btn btn-primary" type="submit" disabled={claim.isPending}>
+      <button className="btn btn-primary" type="submit" disabled={claim.isPending || !claimType}>
         {claim.isPending ? "Submitting…" : "Submit claim"}
       </button>
       {claim.error && <div className="alert alert-error">{errorMessage(claim.error)}</div>}

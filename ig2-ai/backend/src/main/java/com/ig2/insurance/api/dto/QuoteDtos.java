@@ -5,6 +5,7 @@ import com.ig2.insurance.domain.quote.Gender;
 import com.ig2.insurance.domain.quote.PaymentFrequency;
 import com.ig2.insurance.domain.quote.QuoteStatus;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -12,14 +13,20 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public final class QuoteDtos {
+
+    /** Relationship options offered by the SPA dropdown (mirrors the 2019 form). */
+    public static final String RELATIONSHIP_PATTERN =
+            "Spouse|Child|Parent|Grandparent|Sibling|Cousin|Pibling|Nibling|Friend";
 
     private QuoteDtos() {
     }
@@ -36,7 +43,10 @@ public final class QuoteDtos {
             @NotBlank @Size(max = 120) String name,
             Gender gender,
             @Size(max = 40) String nrc,
-            @NotBlank @Size(max = 60) String relationship,
+            @NotBlank
+            @Pattern(regexp = RELATIONSHIP_PATTERN,
+                    message = "relationship must be one of: Spouse, Child, Parent, Grandparent, Sibling, Cousin, Pibling, Nibling, Friend")
+            String relationship,
             @Size(max = 30) String phone,
             @Size(max = 200) String address
     ) {
@@ -44,7 +54,8 @@ public final class QuoteDtos {
 
     public record CreateRequest(
             @NotBlank @Size(max = 40) String productCode,
-            @NotNull @DecimalMin("1000000") @Digits(integer = 12, fraction = 2) BigDecimal sumInsured,
+            @NotNull @DecimalMin("1000000") @DecimalMax("50000000")
+            @Digits(integer = 12, fraction = 2) BigDecimal sumInsured,
             @NotNull @Min(1) @Max(30) Integer termYears,
             @NotNull PaymentFrequency paymentFrequency,
             @NotBlank @Size(max = 120) String insuredName,
@@ -55,7 +66,7 @@ public final class QuoteDtos {
             @NotBlank @Size(max = 80) String occupation,
             @NotBlank @Size(max = 30) String contactPhone,
             @NotNull @Valid AddressDto address,
-            @NotNull @Valid BeneficiaryDto beneficiary
+            @NotNull @Size(min = 1, max = 3) @Valid List<BeneficiaryDto> beneficiaries
     ) {
     }
 
@@ -68,6 +79,7 @@ public final class QuoteDtos {
             PaymentFrequency paymentFrequency,
             BigDecimal annualPremium,
             QuoteStatus status,
+            List<BeneficiaryDto> beneficiaries,
             Instant createdAt
     ) {
     }
@@ -91,7 +103,7 @@ public final class QuoteDtos {
             String occupation,
             String contactPhone,
             AddressDto address,
-            BeneficiaryDto beneficiary,
+            List<BeneficiaryDto> beneficiaries,
             BigDecimal sumInsured,
             int termYears,
             PaymentFrequency paymentFrequency,

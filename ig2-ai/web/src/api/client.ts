@@ -112,6 +112,12 @@ export const api = {
       body: JSON.stringify(input)
     }),
 
+  updateQuote: (id: string, input: CreateQuoteInput) =>
+    request<QuoteDetail>(`/api/quotes/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(input)
+    }),
+
   deleteQuote: (id: string) =>
     request<void>(`/api/quotes/${id}`, { method: "DELETE" }),
 

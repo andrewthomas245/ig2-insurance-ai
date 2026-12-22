@@ -76,6 +76,7 @@ export default function Home() {
               <input
                 type="number"
                 min={1_000_000}
+                max={50_000_000}
                 step={100_000}
                 value={sumInsured}
                 onChange={(event) => setSumInsured(Number(event.target.value))}

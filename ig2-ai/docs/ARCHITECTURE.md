@@ -48,10 +48,10 @@ Rules:
 | Aggregate | Key fields | Invariants |
 |---|---|---|
 | `AppUser` | username, email, passwordHash, role | unique username/email; BCrypt hash |
-| `Quote` | insured details, embedded `Address`/`Beneficiary`, sum insured, term, frequency, premium snapshot, status | premium snapshot immutable once issued; soft delete only while `DRAFT` |
-| `Policy` | quote (1-1), policyNumber, status, effective/end date, annual premium | one policy per quote; `PENDING → ACTIVE` only when total paid ≥ annual premium |
-| `Payment` | policy (N-1), amount, method, reference, paidAt | unique reference (idempotency); ledger only, no card data |
-| `Claim` | policy (N-1), status, reason, signatureKey | only `ACTIVE` policies; multiple claims per policy allowed |
+| `Quote` | insured details, embedded `Address`, ordered 1–3 `Beneficiary` collection, sum insured, term, frequency, premium snapshot, status | 1–3 beneficiaries; premium snapshot recalculated on draft edit, immutable once policy issued; edit/delete only while `DRAFT` |
+| `Policy` | quote (1-1), policyNumber, status, effective/end date, annual premium | one policy per quote; `PENDING → ACTIVE` only when total paid ≥ annual premium; `ACTIVE → CLAIMED` on claim submission |
+| `Payment` | policy (N-1), amount, method, status, reference, paidAt | unique reference; amount 10,000–remaining total premium; bank methods `KBZ`/`AYA`/`CB`/`AGD`; ledger only; blocked after claim/fully paid |
+| `Claim` | policy (N-1 unique), status, reason, signatureKey, review fields | one claim per policy; only `ACTIVE` policies; `Maturity` only when total premium fully paid; claim sets policy `CLAIMED` |
 | `PremiumRate` | product, term, age band, annual rate | unique band; `ageMin ≤ ageMax` |
 
 Money is `numeric(14,2)` / `BigDecimal`, never `double`. Dates are `java.time`; timestamps
@@ -62,11 +62,11 @@ aggregate.
 
 | Legacy | Here | Why |
 |---|---|---|
-| `Quotes` + `Addresses` + `Benificiaries` keyed by shared id | `Quote` owns embedded address/beneficiary | Removes the `addressid == quoteid` bug class |
+| `Quotes` + `Addresses` + `Benificiaries` keyed by shared id | `Quote` owns embedded address + `quote_beneficiary` (1–3) | Removes the `addressid == quoteid` bug class and allows multiple beneficiaries |
 | `if/else` premium ladder | `premium_rate` table + `PremiumCalculator` | Auditable, testable, queryable by AI tools |
 | `double`, `java.util.Date` | `BigDecimal`, `java.time` | Financial correctness |
 | `@SQLDelete` + `@Where` on some entities only | `deleted_at` + `@SQLRestriction` on `Quote` | Consistent soft delete |
-| Claim 1-1 policy, auto-approved | Claim N-1 policy, `SUBMITTED` workflow | Realistic claim lifecycle |
+| Claim 1-1 policy, auto-approved | Single claim per policy (`ux_claim_policy`), claim type dropdown, policy becomes `CLAIMED`; review workflow deferred | Mirrors archived claim close-out with explicit status |
 | `ddl-auto=update` | Flyway `V1`, `V2` + `ddl-auto=validate` | Reproducible schema |
 
 ## 4. API and security

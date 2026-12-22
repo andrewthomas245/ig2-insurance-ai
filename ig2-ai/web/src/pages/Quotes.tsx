@@ -66,6 +66,7 @@ export default function Quotes() {
             <thead>
               <tr>
                 <th>Insured</th>
+                <th>Beneficiaries</th>
                 <th>Sum insured</th>
                 <th>Term</th>
                 <th>Plan</th>
@@ -81,6 +82,13 @@ export default function Quotes() {
                   <td>
                     <strong>{quote.insuredName}</strong>
                   </td>
+                  <td>
+                    {quote.beneficiaries.map((beneficiary, index) => (
+                      <div key={index} className="small">
+                        {beneficiary.name} <span className="muted">({beneficiary.relationship})</span>
+                      </div>
+                    ))}
+                  </td>
                   <td>{formatMoney(quote.sumInsured)}</td>
                   <td>{quote.termYears} yrs</td>
                   <td>{titleCase(quote.paymentFrequency)}</td>
@@ -94,6 +102,9 @@ export default function Quotes() {
                   <td>
                     {quote.status === "DRAFT" && (
                       <div className="row-actions">
+                        <Link className="btn btn-small" to={`/quotes/${quote.id}/edit`}>
+                          Edit
+                        </Link>
                         <button
                           className="btn btn-small"
                           type="button"

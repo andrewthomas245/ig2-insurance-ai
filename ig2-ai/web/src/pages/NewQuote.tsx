@@ -1,9 +1,40 @@
-import { useState, type FormEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { CreateQuoteInput, Gender, PaymentFrequency } from "../api/types";
+import type { CreateQuoteInput, Gender, PaymentFrequency, QuoteDetail } from "../api/types";
 import { errorMessage } from "../lib/format";
+
+const MAX_BENEFICIARIES = 3;
+const RELATIONSHIPS = [
+  "Spouse",
+  "Child",
+  "Parent",
+  "Grandparent",
+  "Sibling",
+  "Cousin",
+  "Pibling",
+  "Nibling",
+  "Friend"
+] as const;
+
+interface BeneficiaryForm {
+  name: string;
+  gender: Gender;
+  nrc: string;
+  relationship: string;
+  phone: string;
+  address: string;
+}
+
+const EMPTY_BENEFICIARY: BeneficiaryForm = {
+  name: "",
+  gender: "FEMALE",
+  nrc: "",
+  relationship: "",
+  phone: "",
+  address: ""
+};
 
 interface FormState {
   insuredName: string;
@@ -17,12 +48,7 @@ interface FormState {
   roadStreet: string;
   township: string;
   city: string;
-  beneficiaryName: string;
-  beneficiaryGender: Gender;
-  beneficiaryNrc: string;
-  relationship: string;
-  beneficiaryPhone: string;
-  beneficiaryAddress: string;
+  beneficiaries: BeneficiaryForm[];
   sumInsured: number;
   termYears: number;
   paymentFrequency: PaymentFrequency;
@@ -40,33 +66,101 @@ const INITIAL: FormState = {
   roadStreet: "",
   township: "",
   city: "",
-  beneficiaryName: "",
-  beneficiaryGender: "FEMALE",
-  beneficiaryNrc: "",
-  relationship: "Spouse",
-  beneficiaryPhone: "",
-  beneficiaryAddress: "",
+  beneficiaries: [{ ...EMPTY_BENEFICIARY }],
   sumInsured: 50_000_000,
   termYears: 10,
   paymentFrequency: "ANNUAL"
 };
 
+function formFromQuote(quote: QuoteDetail): FormState {
+  return {
+    insuredName: quote.insuredName,
+    gender: quote.gender,
+    fatherName: quote.fatherName ?? "",
+    dateOfBirth: quote.dateOfBirth,
+    nrc: quote.nrc,
+    occupation: quote.occupation,
+    contactPhone: quote.contactPhone,
+    residenceNo: quote.address.residenceNo,
+    roadStreet: quote.address.roadStreet,
+    township: quote.address.township,
+    city: quote.address.city,
+    beneficiaries:
+      quote.beneficiaries.length > 0
+        ? quote.beneficiaries.map((beneficiary) => ({
+            name: beneficiary.name,
+            gender: beneficiary.gender ?? "FEMALE",
+            nrc: beneficiary.nrc ?? "",
+            relationship: beneficiary.relationship,
+            phone: beneficiary.phone ?? "",
+            address: beneficiary.address ?? ""
+          }))
+        : [{ ...EMPTY_BENEFICIARY }],
+    sumInsured: quote.sumInsured,
+    termYears: quote.termYears,
+    paymentFrequency: quote.paymentFrequency
+  };
+}
+
 export default function NewQuote() {
+  const { id } = useParams<{ id: string }>();
+  const editing = Boolean(id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(INITIAL);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const create = useMutation({
-    mutationFn: (input: CreateQuoteInput) => api.createQuote(input),
+  const existing = useQuery({
+    queryKey: ["quote", id],
+    queryFn: () => api.quote(id as string),
+    enabled: editing
+  });
+
+  useEffect(() => {
+    if (existing.data) {
+      setForm(formFromQuote(existing.data));
+    }
+  }, [existing.data]);
+
+  const save = useMutation({
+    mutationFn: (input: CreateQuoteInput) =>
+      editing && id ? api.updateQuote(id, input) : api.createQuote(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["quotes"] });
+      if (id) {
+        void queryClient.invalidateQueries({ queryKey: ["quote", id] });
+      }
       navigate("/quotes");
     }
   });
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function updateBeneficiary(index: number, patch: Partial<BeneficiaryForm>) {
+    setForm((current) => ({
+      ...current,
+      beneficiaries: current.beneficiaries.map((beneficiary, i) =>
+        i === index ? { ...beneficiary, ...patch } : beneficiary
+      )
+    }));
+  }
+
+  function addBeneficiary() {
+    setForm((current) =>
+      current.beneficiaries.length >= MAX_BENEFICIARIES
+        ? current
+        : { ...current, beneficiaries: [...current.beneficiaries, { ...EMPTY_BENEFICIARY }] }
+    );
+  }
+
+  function removeBeneficiary(index: number) {
+    setForm((current) =>
+      current.beneficiaries.length <= 1
+        ? current
+        : { ...current, beneficiaries: current.beneficiaries.filter((_, i) => i !== index) }
+    );
   }
 
   function submit(event: FormEvent) {
@@ -76,7 +170,11 @@ export default function NewQuote() {
       setValidationError("Insured name, NRC and occupation are required.");
       return;
     }
-    create.mutate({
+    if (form.beneficiaries.some((beneficiary) => !beneficiary.name.trim() || !beneficiary.relationship)) {
+      setValidationError("Each beneficiary needs a full name and a relationship.");
+      return;
+    }
+    save.mutate({
       productCode: "ENDOWMENT",
       sumInsured: Number(form.sumInsured),
       termYears: Number(form.termYears),
@@ -94,31 +192,47 @@ export default function NewQuote() {
         township: form.township.trim(),
         city: form.city.trim()
       },
-      beneficiary: {
-        name: form.beneficiaryName.trim(),
-        gender: form.beneficiaryGender,
-        nrc: form.beneficiaryNrc.trim() || undefined,
-        relationship: form.relationship.trim(),
-        phone: form.beneficiaryPhone.trim() || undefined,
-        address: form.beneficiaryAddress.trim() || undefined
-      }
+      beneficiaries: form.beneficiaries.map((beneficiary) => ({
+        name: beneficiary.name.trim(),
+        gender: beneficiary.gender,
+        nrc: beneficiary.nrc.trim() || undefined,
+        relationship: beneficiary.relationship,
+        phone: beneficiary.phone.trim() || undefined,
+        address: beneficiary.address.trim() || undefined
+      }))
     });
+  }
+
+  if (editing && existing.isLoading) {
+    return (
+      <div className="container page">
+        <p className="muted">Loading quote…</p>
+      </div>
+    );
   }
 
   return (
     <div className="container page">
       <div className="page-head">
         <div>
-          <h1>New quote</h1>
-          <p className="muted">Premium is calculated server-side from the rate table.</p>
+          <h1>{editing ? "Edit quote" : "New quote"}</h1>
+          <p className="muted">
+            {editing
+              ? "Update the draft quote; premium is recalculated server-side from the rate table."
+              : "Premium is calculated server-side from the rate table."}
+          </p>
         </div>
         <Link className="btn btn-ghost" to="/quotes">
           Cancel
         </Link>
       </div>
 
-      {(validationError || create.error) && (
-        <div className="alert alert-error">{validationError ?? errorMessage(create.error)}</div>
+      {(existing.error || validationError || save.error) && (
+        <div className="alert alert-error">
+          {existing.error
+            ? errorMessage(existing.error)
+            : validationError ?? errorMessage(save.error)}
+        </div>
       )}
 
       <form onSubmit={submit} className="quote-form">
@@ -188,51 +302,108 @@ export default function NewQuote() {
         </section>
 
         <section className="card">
-          <h2>Beneficiary</h2>
-          <div className="form-grid">
-            <label className="field">
-              <span>Full name</span>
-              <input
-                required
-                value={form.beneficiaryName}
-                onChange={(e) => set("beneficiaryName", e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>Gender</span>
-              <select
-                value={form.beneficiaryGender}
-                onChange={(e) => set("beneficiaryGender", e.target.value as Gender)}
-              >
-                <option value="MALE">Male</option>
-                <option value="FEMALE">Female</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </label>
-            <label className="field">
-              <span>Relationship</span>
-              <input
-                required
-                value={form.relationship}
-                onChange={(e) => set("relationship", e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>NRC</span>
-              <input value={form.beneficiaryNrc} onChange={(e) => set("beneficiaryNrc", e.target.value)} />
-            </label>
-            <label className="field">
-              <span>Phone</span>
-              <input value={form.beneficiaryPhone} onChange={(e) => set("beneficiaryPhone", e.target.value)} />
-            </label>
-            <label className="field">
-              <span>Address</span>
-              <input
-                value={form.beneficiaryAddress}
-                onChange={(e) => set("beneficiaryAddress", e.target.value)}
-              />
-            </label>
+          <div className="section-head">
+            <div>
+              <h2>Beneficiaries</h2>
+              <p className="muted small">
+                Add up to {MAX_BENEFICIARIES} beneficiaries and choose their relationship to the insured.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-small btn-primary"
+              onClick={addBeneficiary}
+              disabled={form.beneficiaries.length >= MAX_BENEFICIARIES}
+              title={
+                form.beneficiaries.length >= MAX_BENEFICIARIES
+                  ? `Maximum of ${MAX_BENEFICIARIES} beneficiaries`
+                  : "Add another beneficiary"
+              }
+            >
+              <span aria-hidden="true">+</span> Add beneficiary
+            </button>
           </div>
+
+          <div className="beneficiary-list">
+            {form.beneficiaries.map((beneficiary, index) => (
+              <div className="beneficiary-block" key={index}>
+                <div className="beneficiary-head">
+                  <h3>Beneficiary {index + 1}</h3>
+                  {form.beneficiaries.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn btn-small btn-danger"
+                      onClick={() => removeBeneficiary(index)}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <div className="form-grid">
+                  <label className="field">
+                    <span>Full name</span>
+                    <input
+                      required
+                      value={beneficiary.name}
+                      onChange={(e) => updateBeneficiary(index, { name: e.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Relationship</span>
+                    <select
+                      required
+                      value={beneficiary.relationship}
+                      onChange={(e) => updateBeneficiary(index, { relationship: e.target.value })}
+                    >
+                      <option value="" disabled>
+                        Select relationship
+                      </option>
+                      {RELATIONSHIPS.map((relationship) => (
+                        <option key={relationship} value={relationship}>
+                          {relationship}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Gender</span>
+                    <select
+                      value={beneficiary.gender}
+                      onChange={(e) => updateBeneficiary(index, { gender: e.target.value as Gender })}
+                    >
+                      <option value="MALE">Male</option>
+                      <option value="FEMALE">Female</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>NRC</span>
+                    <input
+                      value={beneficiary.nrc}
+                      onChange={(e) => updateBeneficiary(index, { nrc: e.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Phone</span>
+                    <input
+                      value={beneficiary.phone}
+                      onChange={(e) => updateBeneficiary(index, { phone: e.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Address</span>
+                    <input
+                      value={beneficiary.address}
+                      onChange={(e) => updateBeneficiary(index, { address: e.target.value })}
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
+          {form.beneficiaries.length >= MAX_BENEFICIARIES && (
+            <p className="muted small beneficiary-limit">Maximum of {MAX_BENEFICIARIES} beneficiaries reached.</p>
+          )}
         </section>
 
         <section className="card">
@@ -243,6 +414,7 @@ export default function NewQuote() {
               <input
                 type="number"
                 min={1_000_000}
+                max={50_000_000}
                 step={100_000}
                 required
                 value={form.sumInsured}
@@ -276,8 +448,8 @@ export default function NewQuote() {
           <Link className="btn btn-ghost" to="/quotes">
             Cancel
           </Link>
-          <button className="btn btn-primary" type="submit" disabled={create.isPending}>
-            {create.isPending ? "Creating…" : "Create draft quote"}
+          <button className="btn btn-primary" type="submit" disabled={save.isPending}>
+            {save.isPending ? "Saving…" : editing ? "Save changes" : "Create draft quote"}
           </button>
         </div>
       </form>
