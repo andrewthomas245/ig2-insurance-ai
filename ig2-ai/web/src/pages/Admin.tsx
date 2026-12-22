@@ -148,7 +148,7 @@ function AdminPolicyCard({
         </div>
       </div>
 
-      <div className="actions">
+      <div className="actions admin-actions">
         <div className="status-editor">
           <label className="muted small" htmlFor={`status-${policy.id}`}>
             Change status

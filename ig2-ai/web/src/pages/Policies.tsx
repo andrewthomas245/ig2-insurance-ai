@@ -229,7 +229,7 @@ function ClaimForm({ policy, onDone }: { policy: PolicySummary; onDone: () => vo
 
   return (
     <form
-      className="inline-form"
+      className="inline-form claim-form"
       onSubmit={(event) => {
         event.preventDefault();
         claim.mutate();

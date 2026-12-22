@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   useContext,
@@ -20,6 +21,7 @@ interface AuthValue {
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -39,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         setToken(null);
+        queryClient.clear();
       })
       .finally(() => {
         if (!cancelled) {
@@ -49,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo<AuthValue>(
     () => ({
@@ -58,21 +61,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (username, password) => {
         const response = await api.login({ username, password });
         setToken(response.token);
+        queryClient.clear();
         setUser(response.user);
         return response.user;
       },
       register: async (username, email, password) => {
         const response = await api.register({ username, email, password });
         setToken(response.token);
+        queryClient.clear();
         setUser(response.user);
         return response.user;
       },
       logout: () => {
         setToken(null);
         setUser(null);
+        queryClient.clear();
       }
     }),
-    [user, ready]
+    [user, ready, queryClient]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
