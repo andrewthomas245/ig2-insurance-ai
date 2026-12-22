@@ -19,9 +19,9 @@ export default function CalculatorCard({
 }: CalculatorCardProps) {
   const product = useQuery({ queryKey: ["product"], queryFn: api.product });
 
-  const [age, setAge] = useState(30);
-  const [termYears, setTermYears] = useState(10);
-  const [sumInsured, setSumInsured] = useState(50_000_000);
+  const [age, setAge] = useState("30");
+  const [termYears, setTermYears] = useState("10");
+  const [sumInsured, setSumInsured] = useState("50000000");
   const [result, setResult] = useState<PremiumBreakdown | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,13 +33,28 @@ export default function CalculatorCard({
     setBusy(true);
     setError(null);
     try {
-      setResult(await api.premium({ productCode: PRODUCT_CODE, age, termYears, sumInsured }));
+      setResult(
+        await api.premium({
+          productCode: PRODUCT_CODE,
+          age: Number(age),
+          termYears: Number(termYears),
+          sumInsured: Number(sumInsured)
+        })
+      );
     } catch (err) {
       setResult(null);
       setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
+  }
+
+  function reset() {
+    setAge("");
+    setTermYears("");
+    setSumInsured("");
+    setResult(null);
+    setError(null);
   }
 
   return (
@@ -54,7 +69,7 @@ export default function CalculatorCard({
             min={10}
             max={60}
             value={age}
-            onChange={(event) => setAge(Number(event.target.value))}
+            onChange={(event) => setAge(event.target.value)}
             required
           />
         </label>
@@ -66,13 +81,16 @@ export default function CalculatorCard({
             max={50_000_000}
             step={100_000}
             value={sumInsured}
-            onChange={(event) => setSumInsured(Number(event.target.value))}
+            onChange={(event) => setSumInsured(event.target.value)}
             required
           />
         </label>
         <label className="field">
           <span>Term</span>
-          <select value={termYears} onChange={(event) => setTermYears(Number(event.target.value))}>
+          <select value={termYears} onChange={(event) => setTermYears(event.target.value)} required>
+            <option value="" disabled>
+              Choose term
+            </option>
             {terms.map((term) => (
               <option key={term} value={term}>
                 {term} years
@@ -80,9 +98,14 @@ export default function CalculatorCard({
             ))}
           </select>
         </label>
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? "Calculating…" : "Calculate premium"}
-        </button>
+        <div className="calculator-actions">
+          <button className="btn btn-primary" type="submit" disabled={busy}>
+            {busy ? "Calculating…" : "Calculate premium"}
+          </button>
+          <button className="btn btn-reset" type="button" onClick={reset} disabled={busy}>
+            Reset
+          </button>
+        </div>
       </form>
 
       {error && <div className="alert alert-error">{error}</div>}
