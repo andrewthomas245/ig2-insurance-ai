@@ -21,8 +21,10 @@ The real assets are the ERD, screen flows and business rules. The code is a liab
 ## Decision
 
 Rebuild on Spring Boot 4.2 / Java 21 / Postgres / React 19, reusing the domain model and
-business rules, and keep the archive read-only as a reference. Do not upgrade JSF in place,
-do not port the view beans, and do not attempt a lift-and-shift.
+business rules. The archive was originally kept read-only as a reference and was later
+removed from the repository; the rules remain documented here and in `BUSINESS-FLOW.md`.
+Do not upgrade JSF in place, do not port the view beans, and do not attempt a
+lift-and-shift.
 
 ## Alternatives considered
 

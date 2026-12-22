@@ -16,8 +16,9 @@ in [`AI-DESIGN.md`](AI-DESIGN.md) and tracked in [`ROADMAP.md`](ROADMAP.md).
 ## 1. Purpose
 
 IG2 is a short-term endowment life insurance product. The archived 2019 application
-(Spring Boot 2.0 + JSF/PrimeFaces + MySQL) is kept read-only in `talentfinalproject/` as a
-domain reference. This project reimplements the same business flow on a current stack:
+(Spring Boot 2.0 + JSF/PrimeFaces + MySQL) has been removed from this repository; its
+domain model and business rules remain the product reference. This project reimplements
+the same business flow on a current stack:
 
 - a **deterministic, rate-table-driven** premium engine instead of the legacy `if/else` ladder;
 - **JWT-authenticated**, ownership-scoped REST API instead of session-backed JSF beans;

@@ -3,9 +3,9 @@
 ## 1. Context
 
 IG2 is a short-term endowment life insurance product. The archived 2019 application
-(Spring Boot 2.0 + JSF/PrimeFaces + MySQL) is kept read-only as a domain reference. This
-project reimplements the same business flow on a current stack and reserves clear seams
-for AI features.
+(Spring Boot 2.0 + JSF/PrimeFaces + MySQL) has been removed from this repository; its
+business rules remain the domain reference. This project reimplements the same business
+flow on a current stack and reserves clear seams for AI features.
 
 ```
 Browser (React 19 SPA, Cloudflare Pages)

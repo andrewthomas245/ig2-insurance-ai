@@ -938,6 +938,18 @@ tr:last-child td {
   gap: 1rem;
 }
 
+.policy-card-pending {
+  border-color: var(--accent);
+}
+
+.policy-card-active {
+  border-color: var(--success);
+}
+
+.policy-card-claimed {
+  border-color: var(--brand);
+}
+
 .policy-head {
   display: flex;
   align-items: flex-start;

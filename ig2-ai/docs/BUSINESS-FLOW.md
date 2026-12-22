@@ -2,7 +2,8 @@
 
 This document describes the implemented end-to-end business flow, start to finish, with the
 conditions enforced by the API and the admin portal. It is the operational companion to
-[`SPEC.md`](SPEC.md); the archived 2019 project remains the product reference (see
+[`SPEC.md`](SPEC.md). The archived 2019 project has been removed from the repository; its
+business rules remain the product reference (see
 [Relationship to the archived app](#relationship-to-the-archived-app)).
 
 **Scope of Phase 1:** public premium calculation, customer registration/login, quotes with
@@ -504,10 +505,11 @@ Key takeaways:
 
 ## 9. Relationship to the archived app
 
-The archived 2019 project (Spring Boot 2 + JSF) is the product reference. Its final code had
-three policy statuses (`Pending`, `Active`, `Claimed`) stored in `policies.policystatus`,
-with no admin role and no approval endpoint; status was changed by manually editing the
-status column in the database. The normal customer flow was:
+The archived 2019 project (Spring Boot 2 + JSF) was the product reference; its source has
+been removed from this repository, and the historical flow is summarized here. Its final
+code had three policy statuses (`Pending`, `Active`, `Claimed`) stored in
+`policies.policystatus`, with no admin role and no approval endpoint; status was changed by
+manually editing the status column in the database. The normal customer flow was:
 
 - `PolicyServiceImpl.createPolicy` recorded the **first installment** automatically and, if
   it was at least the yearly premium (an annual first payment), immediately set the policy

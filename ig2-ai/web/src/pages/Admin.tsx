@@ -138,7 +138,7 @@ function AdminPolicyCard({
   const label = policy.status === "PENDING" ? guidance.label : "Policy status";
 
   return (
-    <article className="card policy-card">
+    <article className={`card policy-card policy-card-${policy.status.toLowerCase()}`}>
       <header className="policy-head">
         <div>
           <span className="card-kicker">Policy number</span>
